@@ -1,0 +1,14 @@
+name: SSW_env
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python>=3.9
+  - numpy
+  - xarray
+  - pandas
+  - plotly
+  - cartopy
+  - netcdf4
+  - scipy
+  - pip
