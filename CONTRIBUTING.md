@@ -92,14 +92,14 @@ Open `index.html` and locate the comment `<!-- Add future events here -->`. Inse
 
 If your event is more recent than existing entries, place it **before** them. If it is older, place it **after** the existing entries but before the `<!-- Add future events here -->` comment.
 
-Include your initials in the description, linked to your entry in `CONTRIBUTORS.md`. Also specify the **variable** and **field type** used:
+Include your initials in the description, linked to your entry in `CONTRIBUTORS.md`:
 
 ```html
 <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.ssw.YYYY.YYYY.html'">
     <div class="event-link">
         <h2 class="event-title">SSW YYYY-YYYY</h2>
         <p class="event-desc">Evolution of the YYYY-YYYY Sudden Stratospheric Warming event.
-            Explore the 3D [variable] [field type] through an interactive timeline.
+            Explore the 3D geopotential height anomalies through an interactive timeline.
             By <a href="CONTRIBUTORS.md#your-full-name" class="contributor-link" onclick="event.stopPropagation()">XY</a>.
         </p>
         <span class="event-meta">Interactive 3D Plot</span>
@@ -107,7 +107,7 @@ Include your initials in the description, linked to your entry in `CONTRIBUTORS.
 </li>
 ```
 
-> **Important**: Replace `XY` with your name and surname initials. Replace `[variable]` with the variable name (e.g., *geopotential height*, *temperature*) and `[field type]` with the type of field (e.g., *anomalies*, *real field*). The anchor `#your-full-name` must match the anchor of your entry in `CONTRIBUTORS.md` (see next step).
+> **Important**: Replace `XY` with your name and surname initials. The anchor `#your-full-name` must match the anchor of your entry in `CONTRIBUTORS.md` (see next step).
 
 ### 6. Add your entry in `CONTRIBUTORS.md`
 
@@ -121,7 +121,7 @@ Open `CONTRIBUTORS.md` and add your entry following the template. You must inclu
 | Parameter              | Description                                                          |
 |------------------------|----------------------------------------------------------------------|
 | Variable               | Variable used: GHT (Geopotential Height), T (Temperature in °C), etc.|
-| Field type             | Type of field plotted: anomalies, real field, climatology, etc.       |
+| Field type             | Type of field plotted: anomalies, real field, climatology, etc.      |
 | `DATE_START`           | Start date of the Day 0 search period                                |
 | `DATE_END`             | End date of the Day 0 search period                                  |
 | `DAYS_BEFORE`          | Days before Day 0 in the animation                                   |
@@ -129,7 +129,7 @@ Open `CONTRIBUTORS.md` and add your entry following the template. You must inclu
 | `PERCENTIL`            | Percentile threshold used                                            |
 | `LAT_REF`              | Reference latitude (typically 60°N)                                  |
 | Min. consecutive days  | Minimum consecutive days of u < 0 used for Day 0 detection           |
-| Pressure levels        | `commons` / `commons + levX, levY hPa` / `commons - levX, levY hPa` |
+| Pressure levels        | `commons` / `commons + levX, levY hPa` / `commons - levX, levY hPa`  |
 | Temporal averaging     | Type of averaging used (daily, running mean, etc.)                   |
 | Data source            | Dataset and version (e.g., ERA5 daily, 2.5° resolution)              |
 | Day 0 detected         | Exact Day 0 date detected by the script                              |

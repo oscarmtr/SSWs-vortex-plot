@@ -3,12 +3,11 @@
 This repository contains the python scripts and generated interactive plotly figures to visualize the 3D structure of Sudden Stratospheric Warming (SSW) events.
 
 **Background:**  
-These figures were originally generated as part of my BSc thesis: *Impact of the stratospheric polar vortex on temperature and precipitation in the Northern
-Hemisphere climate*. Supervisor: [Cristina Peña-Ortiz](https://orcid.org/0000-0002-5451-8521).
+These figures were originally generated as part of my BSc thesis (2025): *Impact of the stratospheric polar vortex on temperature and precipitation in the Northern Hemisphere climate*. Supervisor: [Cristina Peña-Ortiz](https://orcid.org/0000-0002-5451-8521).
 
 ## How it works
 
-The included script (`3d_SSWvortex_plev_ght_anom_1yr.py`) processes ERA5 daily geopotential data to construct a 3D animated timeline of the geopotential height anomalies. The event onset (day 0) is classified automatically by identifying at least 10 consecutive days where the zonal wind at 10hPa (60°N) is negative (`u < 0`). Minor events use the same rule at 1hPa.
+The included script (`3d_SSWvortex_plev_ght_anom_1yr.py`) processes ERA5 daily geopotential data to construct a 3D animated timeline of the geopotential height anomalies. The event onset (day 0) is classified automatically by identifying at least 10 consecutive days where the zonal wind at 10hPa (60°N) is negative (`u < 0`). Minor events follow the same rule at 1hPa.
 
 ## Viewing the events
 
