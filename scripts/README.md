@@ -7,9 +7,9 @@ Scripts are organized by the physical variable and visualization method used to 
 ```text
 scripts/
 ├── ght/                                        # Geopotential Height (GHT) anomalies (pressure levels, hPa)
-│   └── 3d_SSWvortex_plev_ght_anom_1yr.py       # Public template — 3D scatter of GHT anomalies
+│   └── 3d_SSWvortex_plev_ght_anom_1yr.py       # Template 3D scatter of GHT anomalies
 └── pv/                                         # Potential Vorticity (PV) isosurface (isentropic levels, θ in K)
-    └── 3d_SSWvortex_plev_pv_lait_1yr.py        # Public template — PV isosurface with Lait (1994) scaling
+    └── 3d_SSWvortex_plev_pv_lait_1yr.py        # Template PV isosurface with Lait (1994) scaling
 ```
 
 ## Public Templates for Contributors
@@ -23,4 +23,4 @@ If you want to generate a visualization for the gallery, start from one of the c
 
 For minor SSW events, replace `ssw` with `sswm` in the output filename (e.g., `3d.ght.anom.animation.sswm.2011.2012.html`).
 
-Both scripts can be configured either by editing the `DEFAULT CONFIGURATION` block at the top of the file or by passing command-line flags directly (run with `--help` to list all flags, including `--u-file`, `--z-file`/`--pv-file`, `--date-start`, `--date-end`, `--event`, `--output`, and `--json-out`).
+Both scripts can be configured either by editing the `DEFAULT CONFIGURATION` block at the top of the file or by passing command-line flags directly (run with `--help` to list all flags, including `--u-file`, `--z-file`/`--pv-file`, `--date-start`, `--date-end`, `--event`, and `--output`<!--, and `--json-out`-->).

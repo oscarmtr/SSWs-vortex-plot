@@ -1,5 +1,5 @@
-name: Submit an SSW Visualization
-description: Share a 3D SSW animation (GHT anomalies or PV isosurface) for the gallery — no Git required.
+name: Submit an SSW visualization
+description: Share a 3D SSW animation (GHT anomalies or PV isosurface) for the gallery, no Git required.
 title: "[SSW Event] YYYY-YYYY — GHT / PV"
 labels: ["new-event"]
 body:
@@ -12,7 +12,7 @@ body:
   - type: input
     id: year
     attributes:
-      label: SSW Winter
+      label: SSW winter
       description: Winter season of the event (e.g., `2020-2021`).
       placeholder: "2020-2021"
     validations:
@@ -21,17 +21,17 @@ body:
   - type: dropdown
     id: event_type
     attributes:
-      label: Event Classification
+      label: Event classification
       options:
-        - Major (10 hPa zonal wind reversal)
-        - Minor (1 hPa / upper stratosphere)
+        - Major (10 hPa)
+        - Minor (1 hPa)
     validations:
       required: true
 
   - type: dropdown
     id: morphology
     attributes:
-      label: Vortex Morphology (Optional)
+      label: Vortex morphology (optional)
       options:
         - Not specified / Undetermined
         - Split (wave-2 vortex split)
@@ -43,7 +43,7 @@ body:
   - type: dropdown
     id: variable
     attributes:
-      label: Physical Variable
+      label: Physical variable
       options:
         - Geopotential Height (GHT) anomalies (pressure levels, hPa)
         - Potential Vorticity (PV) isosurface (Lait scaling, θ in K)
@@ -55,7 +55,7 @@ body:
   - type: input
     id: day0
     attributes:
-      label: Onset Date (Day 0)
+      label: Onset date (day 0)
       description: Detected onset date in `YYYY-MM-DD` format.
       placeholder: "2021-01-05"
     validations:
@@ -64,7 +64,8 @@ body:
   - type: input
     id: html_link
     attributes:
-      label: Download Link to the Generated `.html` (or Plotly `.json`) File(s)
+      # (Plotly .json export option commented out for now)
+      label: Download link to the generated `.html` file(s)
       description: Share a public or accessible link (Google Drive, Zenodo, OneDrive, Nextcloud, WeTransfer, etc.). The public templates generate ~50 MB files (please keep visualizations under 95 MB for direct gallery hosting).
       placeholder: "https://..."
     validations:
@@ -73,7 +74,7 @@ body:
   - type: input
     id: claim_issue
     attributes:
-      label: Reservation Issue # (Optional)
+      label: Reservation issue # (optional)
       description: If you previously reserved this event with a Claim issue, enter its number (e.g., `#12`) so it can be closed upon publication.
       placeholder: "#12"
     validations:
@@ -82,8 +83,8 @@ body:
   - type: textarea
     id: summary
     attributes:
-      label: Short Physical Summary (Optional)
-      description: 1–2 sentences describing the event for the gallery card. Leave blank to use an automatic summary.
+      label: Short physical summary (optional)
+      description: 1–2 sentences describing the event for the gallery card.
       placeholder: "Early-January major SSW with rapid polar vortex displacement and downward coupling."
     validations:
       required: false
@@ -91,7 +92,7 @@ body:
   - type: textarea
     id: parameters
     attributes:
-      label: Technical Parameters
+      label: Technical parameters
       description: Fill in the parameters used so other researchers can reproduce or interpret the figure.
       value: |
         - Time window & step (e.g., 2020-12-26 → 2021-01-25, 31d daily / 53f 12h):
@@ -105,7 +106,7 @@ body:
   - type: textarea
     id: contributor
     attributes:
-      label: Attribution & Links (Optional)
+      label: Attribution & links (optional)
       description: Fill in only what you want listed in `CONTRIBUTORS.md` and linked from your card.
       value: |
         - Full name:

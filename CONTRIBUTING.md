@@ -1,4 +1,4 @@
-# Contributing Guide
+# Contributing guide
 
 Thank you for your interest in contributing to **3D Polar Vortex**. This collaborative gallery collects interactive 3D visualizations of Northern Hemisphere Sudden Stratospheric Warming (SSW) events across multiple physical variables (**Geopotential Height (GHT) anomalies** and **Lait-scaled Potential Vorticity (PV) isosurface**).
 
@@ -9,7 +9,7 @@ You can contribute a **new SSW winter** or add a **missing variable (GHT or PV)*
 ## Overview of the contribution process
 
 1. **Check & Reserve** *(20 seconds)*: Claim your winter + variable publicly for **10 days** so nobody duplicates your work.
-2. **Generate** : Run one of the clean templates in [`scripts/`](scripts/README.md) to produce a self-contained `.html` (or Plotly `.json`).
+2. **Generate** : Run one of the clean templates in [`scripts/`](scripts/README.md) to produce a self-contained `.html`<!-- (or Plotly `.json`)-->.
 3. **Submit** : Send your file via the **guided GitHub form** (no Git needed) or an optional **Pull Request**.
 4. **Review & Publish**: Every visualization is verified for security before going live on the gallery.
 
@@ -22,7 +22,7 @@ Before downloading ERA5 data or running scripts, check that nobody is already wo
 1. **Check already published events:** [3D Polar Vortex Gallery](https://oscarmtr.github.io/SSWs-vortex-plot/)
 2. **Check events currently in progress:** [Open `in-progress` reservations](https://github.com/oscarmtr/SSWs-vortex-plot/issues?q=is%3Aissue+is%3Aopen+label%3Ain-progress)
 3. **Reserve your event:**
-   👉 [**Claim / Reserve an SSW event (10 days)**](https://github.com/oscarmtr/SSWs-vortex-plot/issues/new?template=claim-event.yml)
+  [**Claim / Reserve an SSW event (10 days)**](https://github.com/oscarmtr/SSWs-vortex-plot/issues/new?template=claim-event.yml)
 
 ### How reservations work
 
@@ -83,7 +83,7 @@ See [`scripts/README.md`](scripts/README.md) for the script catalog. You can eit
 - **File size (< 95 MB):** Both public templates automatically produce ~50 MB self-contained `.html` files (well below GitHub's 100 MB per-file limit). If you write a custom script and exceed 95 MB, reduce `NX`/`NY`/`NZ` (`--nx`/`--ny`/`--nz`) or increase `FRAME_STEP_HOURS` (`--frame-step-hours`).
 <!-- - **Optional Plotly JSON export (Option 1):** If you prefer sharing pure data without HTML, you can export your figure with `fig.write_json("ssw_YYYY_YYYY.json")` and submit that link via Option 1. -->
 - **Automatic Day 0 detection:** Both templates define **Day 0** as the first day where zonal-mean zonal wind (`u`) at `LAT_REF` (`60°N`) stays negative for at least 10 consecutive days (`10 hPa` for major SSWs; `1 hPa` for minor SSWs). If you apply a different criterion, note it in your submission parameters.
-- **Controls & styling:** Keep the uniform `▶ Play`, `⏸ Pause`, and `🔁 Loop` playback controls (600 ms per simulated day) and, for PV, the `20 / 30 / 40 PVU` isosurface levels (`30 PVU` preselected).
+- **Controls & styling:** Keep the uniform `▶ Play`, `⏸ Pause`, and `🔁 Loop` playback controls (600 ms per simulated day), the speed multiplier dropdown (`⏱ 1×`, from `0.25×` to `3×` in `0.25×` steps), and, for PV, the `20 / 30 / 40 PVU` isosurface levels (`30 PVU` preselected).
 - **Vortex morphology (optional):** An event does not need to be strictly classified as **Split** (wave-2) or **Displacement** (wave-1). You may tag it as `split`, `displacement`, `mixed`, or `undetermined`, or omit `morphology` if it does not fit a single category.
 
 ---
@@ -92,9 +92,9 @@ See [`scripts/README.md`](scripts/README.md) for the script catalog. You can eit
 
 ### Option 1 - Quick submission form *(no Git required)*
 
-1. **Upload your `.html` (or Plotly `.json`) file** to any file-sharing service (Google Drive, Zenodo, OneDrive, Nextcloud, WeTransfer, etc.).
+1. **Upload your `.html`<!-- (or Plotly `.json`)--> file** to any file-sharing service (Google Drive, Zenodo, OneDrive, Nextcloud, WeTransfer, etc.).
 2. **Open the guided submission form on GitHub:**
-   👉 [**Submit an SSW Visualization**](https://github.com/oscarmtr/SSWs-vortex-plot/issues/new?template=submit-event.yml)
+    [**Submit an SSW Visualization**](https://github.com/oscarmtr/SSWs-vortex-plot/issues/new?template=submit-event.yml)
 3. **Reference your reservation issue `#`** (e.g., `#12`) in the *Reservation Issue #* field so your `in-progress` claim is closed once published, and fill in your technical parameters and optional attribution details.
 
 > **No GitHub account?** Send your download link together with the winter, classification (Major/Minor), optional morphology (Split/Displacement/Mixed/Undetermined), variable (GHT/PV), Day 0, and basic parameters via [email](mailto:oscarmata.rom@gmail.com) (Subject: Submit SSW Gallery).
@@ -164,7 +164,7 @@ Because the gallery is hosted publicly on GitHub Pages:
 
 ## Conventions & Licenses
 
-- **Never upload raw NetCDF files** - only the generated `.html` (or Plotly `.json`) visualization.
+- **Never upload raw NetCDF files** - only the generated `.html`<!-- (or Plotly `.json`)--> visualization.
 - **Pressure levels notation:** The 26 standard GHT pressure levels are listed in [README.md](README.md) as `commons`. Report additions/omissions as `commons + X hPa` / `commons - X hPa`. For PV, report the $\theta$ range in K.
 - **Temperature:** If contributing temperature fields, report values in °C.
 - **Licenses:** Contributions are published under **CC BY-NC-SA 4.0** (visualizations and content) and **GNU AGPLv3** (source code).

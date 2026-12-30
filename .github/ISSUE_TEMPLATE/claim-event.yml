@@ -16,7 +16,7 @@ body:
   - type: input
     id: year
     attributes:
-      label: SSW Winter
+      label: SSW winter
       description: Northern Hemisphere winter season in `YYYY-YYYY` format (consecutive years, e.g., `2020-2021`).
       placeholder: "2020-2021"
     validations:
@@ -25,7 +25,7 @@ body:
   - type: dropdown
     id: variable
     attributes:
-      label: Physical Variable
+      label: Physical variable
       description: Which variable(s) you plan to generate.
       options:
         - Geopotential Height (GHT) anomalies (pressure levels, hPa)
@@ -37,7 +37,7 @@ body:
   - type: textarea
     id: notes
     attributes:
-      label: Notes (Optional)
+      label: Notes (optional)
       description: Optional brief note (e.g., dataset or expected completion date).
       placeholder: "Planning to generate the 2020-2021 major SSW GHT animation from ERA5."
     validations:
@@ -46,7 +46,7 @@ body:
   - type: checkboxes
     id: rules
     attributes:
-      label: Reservation Rules
+      label: Reservation rules
       options:
         - label: I checked the gallery and open `in-progress` issues to verify this winter + variable is available.
           required: true
