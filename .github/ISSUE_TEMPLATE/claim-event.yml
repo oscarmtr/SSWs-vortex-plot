@@ -1,0 +1,54 @@
+name: Claim / Reserve an SSW Event (10 days)
+description: Publicly reserve an SSW winter and variable for up to 10 days so nobody duplicates your work.
+title: "[In Progress] SSW YYYY-YYYY — GHT / PV"
+labels: ["in-progress"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before starting on a new SSW visualization, reserve it here so other contributors know it is being worked on.
+
+        - 🔍 **Check already published events:** [3D Polar Vortex Gallery](https://oscarmtr.github.io/SSWs-vortex-plot/)
+        - ⏳ **Check currently reserved events:** [Open `in-progress` reservations](https://github.com/oscarmtr/SSWs-vortex-plot/issues?q=is%3Aissue+is%3Aopen+label%3Ain-progress)
+
+        Reservations automatically expire after **10 days** (with a reminder at day 8) so unused slots return to the community. Each user may hold up to **2 active reservations** at a time.
+
+  - type: input
+    id: year
+    attributes:
+      label: SSW Winter
+      description: Northern Hemisphere winter season in `YYYY-YYYY` format (consecutive years, e.g., `2020-2021`).
+      placeholder: "2020-2021"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: variable
+    attributes:
+      label: Physical Variable
+      description: Which variable(s) you plan to generate.
+      options:
+        - Geopotential Height (GHT) anomalies (pressure levels, hPa)
+        - Potential Vorticity (PV) isosurface (Lait scaling, θ in K)
+        - Both (GHT + PV)
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (Optional)
+      description: Optional brief note (e.g., dataset or expected completion date).
+      placeholder: "Planning to generate the 2020-2021 major SSW GHT animation from ERA5."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Reservation Rules
+      options:
+        - label: I checked the gallery and open `in-progress` issues to verify this winter + variable is available.
+          required: true
+        - label: I understand this reservation expires automatically after 10 days if not submitted (need more time? leave a comment asking the maintainer).
+          required: true

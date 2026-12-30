@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: View SSW events currently in progress
+    url: https://github.com/oscarmtr/SSWs-vortex-plot/issues?q=is%3Aissue+is%3Aopen+label%3Ain-progress
+    about: Check which SSW winters and variables are already reserved (10-day window) before starting.
+  - name: Submit without a GitHub account
+    url: https://sites.google.com/view/oscarmr-en
+    about: Contact Óscar Mata-Romero directly to reserve or send your SSW animation link and parameters.

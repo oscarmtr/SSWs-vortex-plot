@@ -1,0 +1,337 @@
+name: Manage SSW Event Claims (10-day window)
+
+on:
+  issues:
+    types: [opened]
+  schedule:
+    # Run daily at 03:15 UTC to send Day-8 reminders and expire Day-10 reservations
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+# Zero permissions by default; grant least privilege only inside the job
+permissions: {}
+
+jobs:
+  manage-claims:
+    name: Validate & expire SSW reservations
+    runs-on: ubuntu-latest
+    # On `issues` events, only run for claim issues (`in-progress` label or `[In Progress]` title)
+    if: >-
+      github.event_name != 'issues' ||
+      contains(github.event.issue.labels.*.name, 'in-progress') ||
+      startsWith(github.event.issue.title, '[In Progress]')
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout main (read-only, to check published events.js)
+        if: github.event_name == 'issues'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            events.js
+          sparse-checkout-cone-mode: false
+
+      - name: Process SSW event claims safely
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // Security notes:
+            // - Never interpolates untrusted GitHub context into a shell command.
+            // - Never evals or requires `events.js` (reads strictly via safe regex).
+            // - Never echoes raw untrusted issue body/title text into bot comments.
+            const fs = require('fs');
+
+            const CLAIM_TTL_DAYS = 10;
+            const REMINDER_DAYS = 8;
+            const MAX_ACTIVE_CLAIMS_PER_USER = 2;
+            const LABEL_IN_PROGRESS = 'in-progress';
+            const LABEL_EXPIRING = 'expiring-soon';
+            const LABEL_EXPIRED = 'expired';
+            const LABEL_KEEP_OPEN = 'keep-open';
+
+            const { owner, repo } = context.repo;
+
+            async function ensureLabels() {
+              const defs = [
+                { name: LABEL_IN_PROGRESS, color: '0e8a16', description: 'SSW event currently reserved (10-day window)' },
+                { name: LABEL_EXPIRING, color: 'fbca04', description: 'Reservation expires within 48 hours' },
+                { name: LABEL_EXPIRED, color: 'd4c5f9', description: 'Reservation expired after 10 days and was released' },
+                { name: LABEL_KEEP_OPEN, color: 'cfd3d7', description: 'Maintainer override: exempt from 10-day auto-expiry' },
+                { name: 'new-event', color: '0266b4', description: 'Submitted SSW visualization ready for review' },
+              ];
+              for (const def of defs) {
+                try {
+                  await github.rest.issues.createLabel({ owner, repo, ...def });
+                } catch (err) {
+                  if (err.status !== 422) throw err; // 422 = already exists
+                }
+              }
+            }
+
+            function extractSection(body, heading) {
+              const safe = String(body || '').replace(/\r\n/g, '\n');
+              const re = new RegExp(`^###\\s+${heading}\\s*\\n+([\\s\\S]*?)(?=\\n###\\s+|$)`, 'im');
+              const m = safe.match(re);
+              return m ? m[1].trim() : '';
+            }
+
+            function parseYear(raw) {
+              const m = String(raw || '').match(/\b(19\d{2}|20\d{2})\s*[–—-]\s*(19\d{2}|20\d{2})\b/);
+              if (!m) return null;
+              const y1 = Number(m[1]);
+              const y2 = Number(m[2]);
+              if (y1 < 1950 || y1 > 2035 || y2 !== y1 + 1) return null;
+              return `${y1}-${y2}`;
+            }
+
+            function parseVariables(raw) {
+              const s = String(raw || '').toLowerCase();
+              if (/\bboth\b/.test(s) || (/\bght\b/.test(s) && /\bpv\b/.test(s))) {
+                return ['ght', 'pv'];
+              }
+              if (/\bpv\b|potential vorticity/.test(s)) return ['pv'];
+              if (/\bght\b|geopotential/.test(s)) return ['ght'];
+              return [];
+            }
+
+            function parseClaim(issue) {
+              const yearSec = extractSection(issue.body, 'SSW Winter');
+              const varSec = extractSection(issue.body, 'Physical Variable');
+              const year = parseYear(yearSec) || parseYear(issue.title);
+              const vars = parseVariables(varSec);
+              const finalVars = vars.length ? vars : parseVariables(issue.title);
+              return { year, vars: finalVars };
+            }
+
+            function formatVarLabel(vars) {
+              if (vars.includes('ght') && vars.includes('pv')) return 'GHT + PV';
+              if (vars.includes('pv')) return 'PV';
+              if (vars.includes('ght')) return 'GHT';
+              return '';
+            }
+
+            function loadPublishedFromEventsJs() {
+              const published = new Map();
+              if (!fs.existsSync('events.js')) return published;
+              const raw = fs.readFileSync('events.js', 'utf8');
+              const src = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+              // Safe structural extraction of each top-level winter object in events.js (no eval)
+              const blocks = src.split(/\n\s*\{\s*\n/).slice(1);
+              for (const blk of blocks) {
+                const ym = blk.match(/\byear\s*:\s*['"](19\d{2}|20\d{2})\s*[–—-]\s*(19\d{2}|20\d{2})['"]/);
+                if (!ym) continue;
+                const yKey = `${ym[1]}-${ym[2]}`;
+                const vars = published.get(yKey) || new Set();
+                if (/\bght\s*:/.test(blk)) vars.add('ght');
+                if (/\bpv\s*:/.test(blk)) vars.add('pv');
+                published.set(yKey, vars);
+              }
+              return published;
+            }
+
+            function formatDeadlineDate(createdAtIso) {
+              const d = new Date(new Date(createdAtIso).getTime() + CLAIM_TTL_DAYS * 86_400_000);
+              return d.toISOString().slice(0, 10);
+            }
+
+            async function safeRemoveLabel(issueNumber, label) {
+              try {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number: issueNumber, name: label });
+              } catch (err) {
+                if (err.status !== 404) throw err;
+              }
+            }
+
+            function safeUserMention(login) {
+              const clean = String(login || '').trim();
+              return /^[A-Za-z0-9-]+$/.test(clean) ? `@${clean}` : 'contributor';
+            }
+
+            await ensureLabels();
+
+            // -----------------------------------------------------------------
+            // MODE 1: Instant validation when a new `in-progress` claim opens
+            // -----------------------------------------------------------------
+            if (context.eventName === 'issues') {
+              const issue = context.payload.issue;
+              if (!issue || issue.state !== 'open') return;
+              const issueNum = issue.number;
+              const mention = safeUserMention(issue.user && issue.user.login);
+              const claim = parseClaim(issue);
+
+              // 1. Validate winter & variable format strictly
+              if (!claim.year || !claim.vars.length) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issueNum,
+                  body:
+                    `Hi ${mention} — this reservation could not be parsed cleanly.\n\n` +
+                    `Please open a new reservation using the **Claim / Reserve an SSW Event** form with a consecutive winter in \`YYYY-YYYY\` format (for example \`2020-2021\`) and select **GHT**, **PV**, or **Both**.`,
+                });
+                await safeRemoveLabel(issueNum, LABEL_IN_PROGRESS);
+                await github.rest.issues.update({ owner, repo, issue_number: issueNum, state: 'closed', state_reason: 'not_planned' });
+                return;
+              }
+
+              // 2. Check already-published entries in events.js
+              const published = loadPublishedFromEventsJs();
+              const pubVars = published.get(claim.year) || new Set();
+              const alreadyDone = claim.vars.filter((v) => pubVars.has(v));
+              const remainingVars = claim.vars.filter((v) => !pubVars.has(v));
+
+              if (remainingVars.length === 0) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issueNum,
+                  body:
+                    `Hi ${mention} — **SSW ${claim.year} (${formatVarLabel(claim.vars)})** is already published in the [3D Polar Vortex gallery](https://oscarmtr.github.io/SSWs-vortex-plot/).\n\n` +
+                    `Closing this reservation so you don't duplicate existing work. Feel free to claim another winter or missing variable!`,
+                });
+                await safeRemoveLabel(issueNum, LABEL_IN_PROGRESS);
+                await github.rest.issues.update({ owner, repo, issue_number: issueNum, state: 'closed', state_reason: 'not_planned' });
+                return;
+              }
+
+              // 3. Check open `in-progress` issues for duplicate claims & per-user limit
+              const openClaims = await github.paginate(github.rest.issues.listForRepo, {
+                owner,
+                repo,
+                state: 'open',
+                labels: LABEL_IN_PROGRESS,
+                per_page: 100,
+              });
+
+              const others = openClaims.filter((it) => !it.pull_request && it.number !== issueNum);
+
+              // 3a. Anti-hogging check (max concurrent reservations per user)
+              const userLogin = issue.user && issue.user.login;
+              const userActive = others.filter((it) => it.user && it.user.login === userLogin);
+              if (userLogin && userActive.length >= MAX_ACTIVE_CLAIMS_PER_USER) {
+                const refs = userActive.map((it) => `#${it.number}`).join(', ');
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issueNum,
+                  body:
+                    `Hi ${mention} — each contributor can hold up to **${MAX_ACTIVE_CLAIMS_PER_USER} active reservations** at a time (you currently have ${refs}).\n\n` +
+                    `Closing this extra reservation for now. Once one of your active submissions is completed or released, feel free to reserve **SSW ${claim.year} (${formatVarLabel(remainingVars)})**!`,
+                });
+                await safeRemoveLabel(issueNum, LABEL_IN_PROGRESS);
+                await github.rest.issues.update({ owner, repo, issue_number: issueNum, state: 'closed', state_reason: 'not_planned' });
+                return;
+              }
+
+              // 3b. Duplicate overlap check against active reservations
+              const conflicts = [];
+              for (const other of others) {
+                const oc = parseClaim(other);
+                if (oc.year === claim.year) {
+                  const overlap = remainingVars.filter((v) => oc.vars.includes(v));
+                  if (overlap.length) {
+                    conflicts.push({ number: other.number, overlap });
+                  }
+                }
+              }
+
+              if (conflicts.length) {
+                const conflictLines = conflicts
+                  .map((c) => `- **SSW ${claim.year} (${formatVarLabel(c.overlap)})** is already reserved in #${c.number}`)
+                  .join('\n');
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issueNum,
+                  body:
+                    `Hi ${mention} — to avoid duplicate work, this slot is already reserved:\n\n${conflictLines}\n\n` +
+                    `Closing this duplicate reservation. Check the [list of open reservations](https://github.com/${owner}/${repo}/issues?q=is%3Aissue+is%3Aopen+label%3A${LABEL_IN_PROGRESS}) to pick another available winter or variable!`,
+                });
+                await safeRemoveLabel(issueNum, LABEL_IN_PROGRESS);
+                await github.rest.issues.update({ owner, repo, issue_number: issueNum, state: 'closed', state_reason: 'not_planned' });
+                return;
+              }
+
+              // 4. Confirm clean reservation with standardized title and exact 10-day deadline
+              const varLabel = formatVarLabel(remainingVars);
+              const deadline = formatDeadlineDate(issue.created_at);
+              const canonicalTitle = `[In Progress] SSW ${claim.year} — ${varLabel}`;
+
+              await github.rest.issues.addLabels({ owner, repo, issue_number: issueNum, labels: [LABEL_IN_PROGRESS] });
+              if (issue.title !== canonicalTitle) {
+                await github.rest.issues.update({ owner, repo, issue_number: issueNum, title: canonicalTitle });
+              }
+
+              const partialNote = alreadyDone.length
+                ? `\n> Note: **${formatVarLabel(alreadyDone)}** for SSW ${claim.year} is already live in the gallery, so this reservation covers **${varLabel}**.\n`
+                : '';
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNum,
+                body:
+                  `Reservation confirmed for ${mention}: **SSW ${claim.year} (${varLabel})** is now marked as \`in-progress\`.${partialNote}\n` +
+                  `- **Deadline:** **${deadline}** (10 days from opening)\n` +
+                  `- **When ready:** submit your visualization via the [submission form](https://github.com/${owner}/${repo}/issues/new?template=submit-event.yml) referencing \`#${issueNum}\` (or open a Pull Request referencing \`Closes #${issueNum}\`).\n` +
+                  `- **Need more time?** Leave a comment here before the deadline so the maintainer can extend it.\n\n` +
+                  `If no submission is received within 10 days, this reservation will automatically close and become available again.`,
+              });
+              return;
+            }
+
+            // -----------------------------------------------------------------
+            // MODE 2: Daily schedule — Day-8 reminder & Day-10 auto-expiration
+            // -----------------------------------------------------------------
+            const openClaims = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'open',
+              labels: LABEL_IN_PROGRESS,
+              per_page: 100,
+            });
+
+            const nowMs = Date.now();
+
+            for (const issue of openClaims) {
+              if (issue.pull_request) continue;
+              const labelNames = new Set((issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name)));
+              if (labelNames.has(LABEL_KEEP_OPEN)) continue;
+
+              const ageDays = (nowMs - new Date(issue.created_at).getTime()) / 86_400_000;
+              const mention = safeUserMention(issue.user && issue.user.login);
+              const deadline = formatDeadlineDate(issue.created_at);
+
+              if (ageDays >= CLAIM_TTL_DAYS) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  body:
+                    `Hi ${mention} — this **10-day reservation** expired on **${deadline}**, so it is being closed automatically to free up this SSW event for other contributors.\n\n` +
+                    `If you are still working on it and it remains unclaimed, feel free to open a fresh reservation anytime!`,
+                });
+                await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: [LABEL_EXPIRED] });
+                await safeRemoveLabel(issue.number, LABEL_IN_PROGRESS);
+                await safeRemoveLabel(issue.number, LABEL_EXPIRING);
+                await github.rest.issues.update({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  state: 'closed',
+                  state_reason: 'not_planned',
+                });
+              } else if (ageDays >= REMINDER_DAYS && !labelNames.has(LABEL_EXPIRING)) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: [LABEL_EXPIRING] });
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  body:
+                    `Friendly reminder for ${mention}: this reservation will expire automatically on **${deadline}** (in ~48 hours).\n\n` +
+                    `If you are nearly finished and need a short extension, just reply here so the maintainer can add \`${LABEL_KEEP_OPEN}\`.`,
+                });
+              }
+            }

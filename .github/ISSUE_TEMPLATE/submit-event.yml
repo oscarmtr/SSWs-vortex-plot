@@ -1,0 +1,125 @@
+name: Submit an SSW Visualization
+description: Share a 3D SSW animation (GHT anomalies or PV isosurface) for the gallery — no Git required.
+title: "[SSW Event] YYYY-YYYY — GHT / PV"
+labels: ["new-event"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for contributing to **3D Polar Vortex**!
+        You do **not** need Git or a Pull Request. Just generate your `.html` animation using one of the templates in `scripts/`, upload it to a file-sharing service (Google Drive, Zenodo, OneDrive, Nextcloud, WeTransfer, etc.), and paste the link below. The maintainer will review and add it to the gallery.
+
+  - type: input
+    id: year
+    attributes:
+      label: SSW Winter
+      description: Winter season of the event (e.g., `2020-2021`).
+      placeholder: "2020-2021"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: event_type
+    attributes:
+      label: Event Classification
+      options:
+        - Major (10 hPa zonal wind reversal)
+        - Minor (1 hPa / upper stratosphere)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: morphology
+    attributes:
+      label: Vortex Morphology (Optional)
+      options:
+        - Not specified / Undetermined
+        - Split (wave-2 vortex split)
+        - Displacement (wave-1 vortex displacement)
+        - Mixed (split + displacement)
+    validations:
+      required: false
+
+  - type: dropdown
+    id: variable
+    attributes:
+      label: Physical Variable
+      options:
+        - Geopotential Height (GHT) anomalies (pressure levels, hPa)
+        - Potential Vorticity (PV) isosurface (Lait scaling, θ in K)
+        - Both (GHT + PV)
+        - Other (specify in parameters below)
+    validations:
+      required: true
+
+  - type: input
+    id: day0
+    attributes:
+      label: Onset Date (Day 0)
+      description: Detected onset date in `YYYY-MM-DD` format.
+      placeholder: "2021-01-05"
+    validations:
+      required: true
+
+  - type: input
+    id: html_link
+    attributes:
+      label: Download Link to the Generated `.html` (or Plotly `.json`) File(s)
+      description: Share a public or accessible link (Google Drive, Zenodo, OneDrive, Nextcloud, WeTransfer, etc.). The public templates generate ~50 MB files (please keep visualizations under 95 MB for direct gallery hosting).
+      placeholder: "https://..."
+    validations:
+      required: true
+
+  - type: input
+    id: claim_issue
+    attributes:
+      label: Reservation Issue # (Optional)
+      description: If you previously reserved this event with a Claim issue, enter its number (e.g., `#12`) so it can be closed upon publication.
+      placeholder: "#12"
+    validations:
+      required: false
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Short Physical Summary (Optional)
+      description: 1–2 sentences describing the event for the gallery card. Leave blank to use an automatic summary.
+      placeholder: "Early-January major SSW with rapid polar vortex displacement and downward coupling."
+    validations:
+      required: false
+
+  - type: textarea
+    id: parameters
+    attributes:
+      label: Technical Parameters
+      description: Fill in the parameters used so other researchers can reproduce or interpret the figure.
+      value: |
+        - Time window & step (e.g., 2020-12-26 → 2021-01-25, 31d daily / 53f 12h):
+        - Data source & resolution (e.g., ERA5 daily, 2.5°):
+        - Vertical levels (`commons` for the 26 GHT hPa levels, or θ range in K for PV):
+        - Threshold (`PERCENTILE` for GHT or `ISO_VALUES` in PVU for PV):
+        - Day 0 detection (`LAT_REF` and min consecutive days with u < 0):
+    validations:
+      required: true
+
+  - type: textarea
+    id: contributor
+    attributes:
+      label: Attribution & Links (Optional)
+      description: Fill in only what you want listed in `CONTRIBUTORS.md` and linked from your card.
+      value: |
+        - Full name:
+        - Initials (e.g., XY):
+        - Affiliation:
+        - GitHub / ORCID / Website / Email:
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: license
+    attributes:
+      label: Confirmation
+      options:
+        - label: I confirm this visualization was generated from the project templates (or equivalent scientific code) and may be published under the CC BY-NC-SA 4.0 license.
+          required: true
+

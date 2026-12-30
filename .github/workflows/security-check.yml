@@ -1,0 +1,225 @@
+name: PR Guardrails (Events & Registry)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "events.js"
+      - "index.html"
+      - "scripts/**"
+      - ".github/workflows/security-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "events.js"
+      - ".github/workflows/security-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pr-guardrails:
+    name: Validate event files & events.js
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Enforce safe file names in events/ & warn on sensitive PR changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          CHANGED=$(git diff --name-only --diff-filter=AMR "$BASE_SHA" "$HEAD_SHA")
+          echo "Changed files in PR:"
+          echo "$CHANGED"
+
+          # 1. Allow only safely named .html files under events/
+          BAD_EVENTS=$(echo "$CHANGED" | grep '^events/' | grep -vE '^events/[A-Za-z0-9._-]+\.html$' || true)
+          if [ -n "$BAD_EVENTS" ]; then
+            echo "::error::Only safely named .html visualizations are allowed under events/: $BAD_EVENTS"
+            exit 1
+          fi
+
+          # 2. Flag edits to core web, script, or workflow files for careful maintainer review
+          SENSITIVE=$(echo "$CHANGED" | grep -E '^(index\.html|scripts/|\.github/)' || true)
+          if [ -n "$SENSITIVE" ]; then
+            echo "::warning::This PR modifies core gallery/script/workflow files — review carefully before merging: $SENSITIVE"
+          fi
+
+      - name: Validate HTML size/UTF-8 and events.js structure
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          MAX_MB = 95.0
+          ROOT = pathlib.Path(".")
+          EVENTS_JS = ROOT / "events.js"
+          SAFE_PATH_RE = re.compile(r"^events/[A-Za-z0-9._-]+\.html$")
+
+          errors = []
+
+          # 1. Basic integrity & size check on all tracked/present HTML files under events/
+          for p in sorted((ROOT / "events").glob("*")):
+              if not p.is_file():
+                  continue
+              if not SAFE_PATH_RE.match(f"events/{p.name}"):
+                  errors.append(f"Disallowed file under events/: {p}")
+                  continue
+              size_mb = p.stat().st_size / 1_000_000.0
+              if size_mb > MAX_MB:
+                  errors.append(f"{p} is {size_mb:.1f} MB (exceeds {MAX_MB:.0f} MB limit).")
+              head = p.read_bytes()[:16384]
+              if b"\x00" in head:
+                  errors.append(f"{p} contains binary NUL bytes (not a valid HTML text file).")
+              try:
+                  head.decode("utf-8", errors="strict")
+              except UnicodeDecodeError:
+                  # Ignore partial multi-byte char at exact 16 KB boundary
+                  try:
+                      head[:-4].decode("utf-8", errors="strict")
+                  except UnicodeDecodeError as exc:
+                      errors.append(f"{p} is not valid UTF-8 text: {exc}")
+
+          # 2. Strict literal-only parser for events.js (rejects executable JS)
+          src = EVENTS_JS.read_text(encoding="utf-8")
+          m = re.search(r"window\.SSW_EVENTS\s*=\s*", src)
+          if not m:
+              errors.append("events.js missing `window.SSW_EVENTS =` assignment.")
+          else:
+              prefix = re.sub(r"/\*.*?\*/", "", src[:m.start()], flags=re.DOTALL)
+              prefix = re.sub(r"//[^\n]*", "", prefix)
+              if prefix.strip():
+                  errors.append("Unexpected executable code before window.SSW_EVENTS in events.js.")
+
+              def parse_events_array(body):
+                  n, i = len(body), 0
+
+                  def skip_ws():
+                      nonlocal i
+                      while i < n:
+                          if body[i] in " \t\r\n":
+                              i += 1
+                          elif body.startswith("//", i):
+                              nl = body.find("\n", i)
+                              i = n if nl == -1 else nl + 1
+                          elif body.startswith("/*", i):
+                              end = body.find("*/", i + 2)
+                              if end == -1:
+                                  raise ValueError("Unterminated block comment")
+                              i = end + 2
+                          else:
+                              break
+
+                  def parse_str():
+                      nonlocal i
+                      q = body[i]; i += 1
+                      out = []
+                      while i < n:
+                          ch = body[i]; i += 1
+                          if ch == q:
+                              return "".join(out)
+                          if ch == "\\":
+                              out.append(body[i]); i += 1
+                          else:
+                              out.append(ch)
+                      raise ValueError("Unterminated string")
+
+                  def parse_val():
+                      nonlocal i
+                      skip_ws()
+                      ch = body[i]
+                      if ch == "[":
+                          i += 1; arr = []
+                          while True:
+                              skip_ws()
+                              if body[i] == "]":
+                                  i += 1; return arr
+                              arr.append(parse_val())
+                              skip_ws()
+                              if body[i] == ",":
+                                  i += 1; continue
+                              if body[i] == "]":
+                                  i += 1; return arr
+                              raise ValueError(f"Expected ',' or ']' at {i}")
+                      if ch == "{":
+                          i += 1; obj = {}
+                          while True:
+                              skip_ws()
+                              if body[i] == "}":
+                                  i += 1; return obj
+                              if body[i] in ("'", '"'):
+                                  k = parse_str()
+                              else:
+                                  km = re.match(r"[A-Za-z_$][A-Za-z0-9_$]*", body[i:])
+                                  if not km:
+                                      raise ValueError(f"Invalid key at {i}")
+                                  k = km.group(0); i += len(k)
+                              skip_ws()
+                              if body[i] != ":":
+                                  raise ValueError(f"Expected ':' at {i}")
+                              i += 1
+                              obj[k] = parse_val()
+                              skip_ws()
+                              if body[i] == ",":
+                                  i += 1; continue
+                              if body[i] == "}":
+                                  i += 1; return obj
+                              raise ValueError(f"Expected ',' or '}}' at {i}")
+                      if ch in ("'", '"'):
+                          return parse_str()
+                      for tok, val in (("true", True), ("false", False), ("null", None)):
+                          if body.startswith(tok, i):
+                              i += len(tok); return val
+                      nm = re.match(r"-?\d+(?:\.\d+)?", body[i:])
+                      if nm:
+                          i += len(nm.group(0)); return float(nm.group(0))
+                      raise ValueError(f"Unexpected non-literal token at {i}: {body[i:i+20]!r}")
+
+                  val = parse_val()
+                  skip_ws()
+                  return val, body[i:].strip()
+
+              try:
+                  events, tail = parse_events_array(src[m.end():])
+                  if tail not in ("", ";"):
+                      errors.append(f"Unexpected trailing code in events.js: {tail[:60]!r}")
+                  if not isinstance(events, list):
+                      errors.append("window.SSW_EVENTS must be an array.")
+                  else:
+                      for idx, ev in enumerate(events):
+                          for key in ("year", "title", "type", "morphology", "day0", "summary"):
+                              v = ev.get(key)
+                              if isinstance(v, str) and re.search(r"<|javascript:|vbscript:", v, re.I):
+                                  errors.append(f"Suspicious markup in events.js[{idx}].{key}")
+                          for vk in ("ght", "pv"):
+                              v = ev.get(vk)
+                              if not v:
+                                  continue
+                              fp = v if isinstance(v, str) else (v.get("file") or v.get("href"))
+                              if not isinstance(fp, str) or not SAFE_PATH_RE.match(fp):
+                                  errors.append(f"Unsafe path in events.js[{idx}].{vk}: {fp!r}")
+                              elif not (ROOT / fp).is_file():
+                                  errors.append(f"Missing referenced file: {fp}")
+              except Exception as exc:
+                  errors.append(f"events.js failed strict literal validation: {exc}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+
+          print("✔ PR guardrails passed: all event HTMLs and events.js are valid.")
+          PY

@@ -4,14 +4,84 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const savedScheme = localStorage.getItem('color-scheme');
+            if (savedScheme === 'light' || savedScheme === 'dark') {
+                document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+            }
+        } catch (_) { }
+    </script>
     <title>3D Polar Vortex</title>
+    <meta name="description"
+        content="Interactive 3D visualizations of Northern Hemisphere Sudden Stratospheric Warming (SSW) events using ERA5 Geopotential Height anomalies (GHT) and Lait-scaled Potential Vorticity (PV) isosurfaces.">
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230266b4'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23ffffff' stroke-width='1.5' opacity='.45'/%3E%3Cellipse cx='16' cy='16' rx='7.5' ry='4.5' transform='rotate(-24 16 16)' fill='none' stroke='%23ffffff' stroke-width='1.75'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
     <style>
         :root {
-            --bg-color: #0f172a;
-            --text-color: #f8fafc;
-            --card-bg: #1e293b;
-            --accent: #38bdf8;
-            --accent-hover: #0284c7;
+            color-scheme: light dark;
+
+            /* Cold polar palette — Glacial Frost (light) & Stratospheric Ice (dark) */
+            --canvas: light-dark(#edf4fb, #030710);
+            --canvas-alt: light-dark(#e3eef8, #060b16);
+            --aura-top: light-dark(rgba(56, 152, 236, 0.16), rgba(127, 200, 255, 0.14));
+            --aura-mid: light-dark(rgba(186, 219, 247, 0.24), rgba(13, 25, 48, 0.35));
+
+            --surface-top: light-dark(#f9fcff, rgba(16, 25, 44, 0.88));
+            --surface-bottom: light-dark(#f2f8fe, rgba(10, 16, 30, 0.94));
+            --surface-elevated: light-dark(#ffffff, #10192c);
+            --surface-chip: light-dark(#e2edf8, #070d19);
+            --split-bg: light-dark(#ebf3fb, rgba(3, 7, 16, 0.58));
+            --split-soon-bg: light-dark(#e5eff8, rgba(3, 7, 16, 0.25));
+
+            --ink: light-dark(#09192d, #e5f4ff);
+            --ink-secondary: light-dark(#2c4663, #b6c8dc);
+            --ink-muted: light-dark(#4e6a88, #7f92ab);
+            --ink-soon: light-dark(#6c849f, #5b6d85);
+            --ink-soon-sub: light-dark(#7d94ad, #4b5a70);
+
+            --hairline: light-dark(#c9dced, #1b2538);
+            --hairline-strong: light-dark(#95b7d8, #2d425f);
+            --card-shadow: light-dark(rgba(9, 25, 45, 0.08), rgba(0, 0, 0, 0.42));
+
+            /* Physical variable & class accents (cold polar spectrum) */
+            --ice: light-dark(#0266b4, #7fc8ff);
+            --ice-bright: light-dark(#004882, #cce9ff);
+            --ice-soft: light-dark(rgba(2, 102, 180, 0.1), rgba(127, 200, 255, 0.12));
+            --ice-border: light-dark(rgba(2, 102, 180, 0.28), rgba(127, 200, 255, 0.3));
+
+            --pv: light-dark(#0a7c75, #5eead4);
+            --pv-soft: light-dark(rgba(10, 124, 117, 0.09), rgba(45, 212, 191, 0.12));
+            --pv-hover: light-dark(rgba(10, 124, 117, 0.16), rgba(45, 212, 191, 0.22));
+            --pv-card-border: light-dark(rgba(10, 124, 117, 0.32), rgba(94, 234, 212, 0.24));
+            --pv-card-hover: light-dark(rgba(2, 102, 180, 0.48), rgba(127, 200, 255, 0.45));
+            --pv-slot-bg: light-dark(rgba(10, 124, 117, 0.06), rgba(45, 212, 191, 0.06));
+
+            --minor: light-dark(#4a45b5, #a5b4fc);
+            --minor-soft: light-dark(rgba(74, 69, 181, 0.1), rgba(129, 140, 248, 0.14));
+            --minor-border: light-dark(rgba(74, 69, 181, 0.28), rgba(129, 140, 248, 0.32));
+
+            --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+            --radius-sm: 6px;
+            --radius-md: 12px;
+            --wrap-max: 70rem;
+        }
+
+        :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+            color-scheme: dark;
+        }
+
+        :root:has(> head > meta[name="color-scheme"][content="light"]) {
+            color-scheme: light;
         }
 
         *,
@@ -20,261 +90,1979 @@
             box-sizing: border-box;
         }
 
+        html {
+            background-color: var(--canvas);
+            accent-color: var(--ice);
+        }
+
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
             margin: 0;
-            padding: 0;
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-            overflow-x: hidden;
-            overflow-y: auto;
+            background:
+                radial-gradient(ellipse 75% 42% at 50% -4%, var(--aura-top) 0%, var(--aura-mid) 38%, transparent 72%),
+                var(--canvas);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 1rem;
+            line-height: 1.5;
+            text-align: start;
+            -webkit-font-smoothing: antialiased;
         }
 
-        header {
+        .skip-link {
+            position: absolute;
+            top: 0.75rem;
+            left: 0.75rem;
+            z-index: 100;
+            padding: 0.6rem 1rem;
+            border-radius: var(--radius-sm);
+            background: var(--ink);
+            color: var(--canvas);
+            font-family: var(--font-mono);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            text-decoration: none;
+        }
+
+        .skip-link:not(:focus-within):not(:active) {
+            clip-path: inset(50%);
+            overflow: hidden;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            white-space: nowrap;
+        }
+
+        .wrap {
             width: 100%;
-            padding: 4rem 1rem 2rem;
-            text-align: center;
-            background: linear-gradient(to bottom, rgba(15, 23, 42, 1) 0%, rgba(30, 41, 59, 0) 100%);
+            max-width: var(--wrap-max);
+            margin-inline: auto;
+            padding-inline: clamp(1rem, 3vw, 2rem);
         }
 
-        h1 {
-            font-size: 3.5rem;
+        /* ============================================================
+           Header — Polar Masthead + Light/Dark Toggle
+           ============================================================ */
+
+        .site-header {
+            border-bottom: 1px solid var(--hairline);
+            padding-block: clamp(1.75rem, 3.5vw, 2.5rem) 1.65rem;
+        }
+
+        .header-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1.25rem 2rem;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            min-width: 0;
+        }
+
+        .brand-mark {
+            flex-shrink: 0;
+            margin-top: 0.35rem;
+            color: var(--ice);
+        }
+
+        .site-title {
             margin: 0;
-            font-weight: 800;
-            letter-spacing: -0.05em;
-            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            text-shadow: 0px 4px 20px rgba(56, 189, 248, 0.2);
+            font-family: var(--font-display);
+            font-size: clamp(2rem, 1.35rem + 2.2vw, 3.25rem);
+            font-weight: 300;
+            line-height: 1.05;
+            letter-spacing: -0.035em;
+            color: var(--ink);
+            text-wrap: balance;
         }
 
-        p.subtitle {
-            font-size: 1.2rem;
-            color: #94a3b8;
-            margin-top: 1rem;
-            max-width: 600px;
-            margin-left: auto;
-            margin-right: auto;
+        .site-subtitle {
+            margin: 0.7rem 0 0 0;
+            max-width: 64ch;
+            font-size: 0.97rem;
+            color: var(--ink-secondary);
+            line-height: 1.6;
+            text-wrap: pretty;
         }
+
+        /* Tactile Polar Light/Dark Switch */
+        .theme-switch-wrap {
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding-top: 0.2rem;
+        }
+
+        .theme-switch {
+            position: relative;
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 3.75rem;
+            height: 2rem;
+            padding: 0 0.48rem;
+            border-radius: 999px;
+            border: 1px solid var(--hairline-strong);
+            background: var(--surface-chip);
+            color: var(--ink-muted);
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .theme-switch::before {
+            content: "";
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 1.5rem;
+            height: 1.5rem;
+            border-radius: 50%;
+            background: var(--surface-elevated);
+            border: 1px solid var(--hairline);
+            box-shadow: 0 1px 4px var(--card-shadow);
+            transform: translateX(0);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .theme-switch:hover {
+            border-color: var(--ice);
+        }
+
+        .theme-switch:focus-visible {
+            outline: 2px solid var(--ice);
+            outline-offset: 3px;
+        }
+
+        .switch-icon {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 0.9rem;
+            height: 0.9rem;
+            transition: color 0.2s ease, opacity 0.2s ease;
+        }
+
+        /* Light state (default): thumb on left over Sun */
+        .switch-icon--sun {
+            color: var(--ice);
+            opacity: 1;
+        }
+
+        .switch-icon--moon {
+            color: var(--ink-muted);
+            opacity: 0.65;
+        }
+
+        /* System dark (without explicit light override): thumb slides right over Moon */
+        @media (prefers-color-scheme: dark) {
+            :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-switch::before {
+                transform: translateX(1.75rem);
+                background: var(--ice);
+                border-color: var(--ice);
+            }
+
+            :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .switch-icon--sun {
+                color: var(--ink-muted);
+                opacity: 0.65;
+            }
+
+            :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .switch-icon--moon {
+                color: #030710;
+                opacity: 1;
+            }
+        }
+
+        /* Explicit dark override */
+        :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-switch::before {
+            transform: translateX(1.75rem);
+            background: var(--ice);
+            border-color: var(--ice);
+        }
+
+        :root:has(> head > meta[name="color-scheme"][content="dark"]) .switch-icon--sun {
+            color: var(--ink-muted);
+            opacity: 0.65;
+        }
+
+        :root:has(> head > meta[name="color-scheme"][content="dark"]) .switch-icon--moon {
+            color: #030710;
+            opacity: 1;
+        }
+
+        /* Explicit light override */
+        :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-switch::before {
+            transform: translateX(0);
+            background: var(--surface-elevated);
+            border-color: var(--hairline);
+        }
+
+        :root:has(> head > meta[name="color-scheme"][content="light"]) .switch-icon--sun {
+            color: var(--ice);
+            opacity: 1;
+        }
+
+        :root:has(> head > meta[name="color-scheme"][content="light"]) .switch-icon--moon {
+            color: var(--ink-muted);
+            opacity: 0.65;
+        }
+
+        /* ============================================================
+           Toolbar — Compact Filters Trigger + Active Chips + Popover
+           ============================================================ */
 
         main {
             flex: 1;
-            width: 100%;
-            max-width: 1100px;
-            padding: 2rem;
-            box-sizing: border-box;
+            padding-block: 1.4rem 3rem;
         }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.7rem 1rem;
+            margin-bottom: 1.35rem;
+        }
+
+        .toolbar-controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            min-width: 0;
+        }
+
+        .filter-trigger {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-block-size: 2.3rem;
+            padding: 0.42rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid var(--hairline-strong);
+            background: var(--surface-elevated);
+            color: var(--ink);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 1px 3px var(--card-shadow);
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, scale 0.12s ease-out;
+        }
+
+        .filter-trigger:hover {
+            border-color: var(--ice);
+            background: var(--surface-top);
+            box-shadow: 0 3px 10px var(--card-shadow);
+        }
+
+        .filter-trigger:active {
+            scale: 0.98;
+        }
+
+        .filter-trigger--active {
+            border-color: var(--ice-border);
+            background: var(--ice-soft);
+            color: var(--ice-bright);
+        }
+
+        .filter-trigger-icon {
+            color: var(--ice);
+            flex-shrink: 0;
+        }
+
+        .filter-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 1.25rem;
+            height: 1.25rem;
+            padding-inline: 0.32rem;
+            border-radius: 999px;
+            background: var(--ice);
+            color: var(--canvas);
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1;
+        }
+
+        .filter-badge[hidden],
+        .popover-reset[hidden] {
+            display: none;
+        }
+
+        .filter-trigger-chevron {
+            color: var(--ink-muted);
+            flex-shrink: 0;
+            transition: transform 0.18s ease, color 0.15s ease;
+        }
+
+        .filter-trigger[aria-expanded="true"] {
+            border-color: var(--ice);
+        }
+
+        .filter-trigger[aria-expanded="true"] .filter-trigger-chevron {
+            transform: rotate(180deg);
+            color: var(--ice);
+        }
+
+        .active-chips {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+
+        .active-chips:empty {
+            display: none;
+        }
+
+        .active-chip {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+            min-block-size: 2.05rem;
+            padding: 0.25rem 0.62rem 0.25rem 0.72rem;
+            border-radius: 999px;
+            border: 1px solid var(--ice-border);
+            background: var(--ice-soft);
+            color: var(--ice-bright);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, scale 0.12s ease-out;
+        }
+
+        .active-chip:hover {
+            border-color: var(--ice);
+            background: var(--surface-elevated);
+        }
+
+        .active-chip:active {
+            scale: 0.97;
+        }
+
+        .active-chip--minor {
+            border-color: var(--minor-border);
+            background: var(--minor-soft);
+            color: var(--minor);
+        }
+
+        .active-chip--minor:hover {
+            border-color: var(--minor);
+            background: var(--surface-elevated);
+        }
+
+        .active-chip--pv {
+            border-color: var(--pv-card-border);
+            background: var(--pv-soft);
+            color: var(--pv);
+        }
+
+        .active-chip--pv:hover {
+            border-color: var(--pv);
+            background: var(--surface-elevated);
+        }
+
+        .active-chip-x {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            font-size: 0.9rem;
+            line-height: 1;
+            opacity: 0.78;
+        }
+
+        .active-chip:hover .active-chip-x {
+            opacity: 1;
+        }
+
+        .chips-clear {
+            appearance: none;
+            padding: 0.25rem 0.45rem;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--ink-muted);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            cursor: pointer;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .chips-clear:hover {
+            color: var(--ice);
+            background: var(--ice-soft);
+        }
+
+        .toolbar-status {
+            margin: 0;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            color: var(--ink-muted);
+        }
+
+        .toolbar-status strong {
+            color: var(--ink);
+            font-weight: 500;
+        }
+
+        /* ── Native Filter Popover Panel (CSS Anchor Positioning + Fallback) ── */
+
+        @supports not selector(:popover-open) {
+            [popover]:not(.\:popover-open) {
+                display: none;
+            }
+        }
+
+        .filter-popover {
+            width: min(22.5rem, calc(100vw - 2rem));
+            padding: 0;
+            border: 1px solid var(--hairline-strong);
+            border-radius: var(--radius-md);
+            background: var(--surface-elevated);
+            color: var(--ink);
+            box-shadow: 0 20px 48px var(--card-shadow);
+            overflow: hidden;
+            transform-origin: top left;
+        }
+
+        @supports (position-area: block-end) {
+            .filter-popover {
+                inset: auto;
+                margin: 0.5rem 0 0 0;
+                position-area: block-end span-inline-end;
+                position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+            }
+        }
+
+        .filter-popover:is(:popover-open, .\:popover-open) {
+            animation: popover-fade-in 140ms ease-out both;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .filter-popover:is(:popover-open, .\:popover-open) {
+                animation:
+                    popover-grow 250ms ease-out both,
+                    popover-fade-in 140ms ease-out both;
+                animation:
+                    popover-grow 250ms linear(0, 0.45 15%, 1.05 38%, 0.99 62%, 1) both,
+                    popover-fade-in 140ms ease-out both;
+            }
+        }
+
+        @keyframes popover-grow {
+            from {
+                scale: 0.94;
+            }
+        }
+
+        @keyframes popover-fade-in {
+            from {
+                opacity: 0;
+            }
+        }
+
+        .popover-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.8rem 1.05rem;
+            border-bottom: 1px solid var(--hairline);
+            background: var(--surface-bottom);
+        }
+
+        .popover-title {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--ink-secondary);
+        }
+
+        .popover-reset {
+            appearance: none;
+            padding: 0.2rem 0.5rem;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--ice);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .popover-reset:hover {
+            background: var(--ice-soft);
+            color: var(--ice-bright);
+        }
+
+        .popover-body {
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+            padding: 1rem 1.05rem;
+        }
+
+        .popover-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .popover-section-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .popover-section-label {
+            font-family: var(--font-mono);
+            font-size: 0.69rem;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+        }
+
+        .popover-section-hint {
+            font-family: var(--font-mono);
+            font-size: 0.64rem;
+            color: var(--ink-soon);
+        }
+
+        .popover-options {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.45rem;
+        }
+
+        .popover-options--compact {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .popover-options--compact .filter-opt {
+            padding-inline: 0.58rem;
+        }
+
+        .filter-opt {
+            appearance: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+            min-block-size: 2.25rem;
+            padding: 0.4rem 0.68rem;
+            border: 1px solid var(--hairline);
+            border-radius: 7px;
+            background: var(--surface-bottom);
+            color: var(--ink-secondary);
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, scale 0.12s ease-out;
+        }
+
+        .filter-opt:hover {
+            border-color: var(--hairline-strong);
+            color: var(--ink);
+            background: var(--ice-soft);
+        }
+
+        .filter-opt:active {
+            scale: 0.98;
+        }
+
+        .filter-opt[aria-pressed="true"] {
+            border-color: var(--ice-border);
+            background: var(--ice-soft);
+            color: var(--ice-bright);
+            font-weight: 500;
+        }
+
+        .filter-opt--minor[aria-pressed="true"] {
+            border-color: var(--minor-border);
+            background: var(--minor-soft);
+            color: var(--minor);
+        }
+
+        .filter-opt--pv[aria-pressed="true"] {
+            border-color: var(--pv-card-border);
+            background: var(--pv-soft);
+            color: var(--pv);
+        }
+
+        .filter-opt--empty:not([aria-pressed="true"]) {
+            opacity: 0.48;
+        }
+
+        .filter-opt-main {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+            min-width: 0;
+        }
+
+        .filter-opt-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .filter-opt-dot--major,
+        .filter-opt-dot--ght {
+            background: var(--ice);
+        }
+
+        .filter-opt-dot--minor {
+            background: var(--minor);
+        }
+
+        .filter-opt-dot--pv {
+            background: var(--pv);
+        }
+
+        .filter-opt-count {
+            font-size: 0.7rem;
+            color: var(--ink-muted);
+            flex-shrink: 0;
+        }
+
+        .filter-opt[aria-pressed="true"] .filter-opt-count {
+            color: currentColor;
+            opacity: 0.82;
+        }
+
+        .popover-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.7rem 1.05rem;
+            border-top: 1px solid var(--hairline);
+            background: var(--surface-bottom);
+        }
+
+        .popover-count {
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            color: var(--ink-muted);
+        }
+
+        .popover-done {
+            appearance: none;
+            padding: 0.34rem 0.78rem;
+            border: 1px solid var(--ice-border);
+            border-radius: 6px;
+            background: var(--ice-soft);
+            color: var(--ice-bright);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, scale 0.12s ease-out;
+        }
+
+        .popover-done:hover {
+            border-color: var(--ice);
+            background: var(--surface-elevated);
+        }
+
+        .popover-done:active {
+            scale: 0.97;
+        }
+
+        .filter-reset {
+            appearance: none;
+            padding: 0.32rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid var(--hairline-strong);
+            background: transparent;
+            color: var(--ice);
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .filter-reset:hover {
+            background: var(--ice-soft);
+            border-color: var(--ice);
+            color: var(--ice-bright);
+        }
+
+        .filter-trigger:focus-visible,
+        .active-chip:focus-visible,
+        .chips-clear:focus-visible,
+        .popover-reset:focus-visible,
+        .filter-opt:focus-visible,
+        .popover-done:focus-visible,
+        .filter-reset:focus-visible {
+            outline: 2px solid var(--ice);
+            outline-offset: 2px;
+        }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.85rem;
+            padding: 2.75rem 1.5rem;
+            text-align: center;
+            border: 1px dashed var(--hairline-strong);
+            border-radius: var(--radius-md);
+            background: var(--surface-bottom);
+            color: var(--ink-secondary);
+        }
+
+        .empty-state p {
+            margin: 0;
+            font-size: 0.94rem;
+        }
+
+        /* ============================================================
+           Event Cards Grid — Polar Surfaces + Split Direct Actions
+           ============================================================ */
 
         .event-list {
             list-style: none;
-            padding: 0;
             margin: 0;
+            padding: 0;
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 1.5rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+
+        .event-list>li {
+            display: flex;
         }
 
         .event-card {
-            background-color: var(--card-bg);
-            border-radius: 12px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bottom) 100%);
+            border: 1px solid var(--hairline);
+            border-radius: var(--radius-md);
             overflow: hidden;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            cursor: pointer;
+            transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
         }
 
         .event-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-            border-color: rgba(56, 189, 248, 0.3);
+            border-color: var(--hairline-strong);
+            transform: translateY(-2px);
+            box-shadow: 0 14px 30px var(--card-shadow);
         }
 
-        .event-link {
+        .event-card--dual {
+            border-color: var(--pv-card-border);
+        }
+
+        .event-card--dual:hover {
+            border-color: var(--pv-card-hover);
+        }
+
+        .card-body {
+            flex: 1;
             display: flex;
             flex-direction: column;
-            padding: 1.5rem 2rem;
-            text-decoration: none;
-            color: inherit;
+            gap: 0.65rem;
+            padding: 1.35rem 1.45rem 1.2rem;
         }
 
-        .event-title {
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: var(--accent);
-            margin: 0 0 0.5rem 0;
+        .card-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.75rem;
         }
 
-        .event-desc {
-            font-size: 1rem;
-            color: #cbd5e1;
+        .card-tags {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: -0.15rem;
+        }
+
+        .card-title {
             margin: 0;
-            line-height: 1.5;
+            font-family: var(--font-display);
+            font-size: 1.45rem;
+            font-weight: 500;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            color: var(--ink);
         }
 
-        .event-meta {
-            margin-top: 1rem;
-            font-size: 0.85rem;
-            color: #64748b;
-            text-transform: uppercase;
+        .card-kind {
+            font-family: var(--font-mono);
+            font-size: 0.6875rem;
+            font-weight: 500;
             letter-spacing: 0.05em;
-            font-weight: 600;
+            text-transform: uppercase;
+            padding: 0.16rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            line-height: 1.3;
+        }
+
+        .card-kind--major {
+            color: var(--ice);
+            background: var(--ice-soft);
+            border-color: var(--ice-border);
+        }
+
+        .card-kind--minor {
+            color: var(--minor);
+            background: var(--minor-soft);
+            border-color: var(--minor-border);
+        }
+
+        .card-morph {
+            font-family: var(--font-mono);
+            font-size: 0.6875rem;
+            font-weight: 400;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 0.16rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid var(--hairline-strong);
+            color: var(--ink-muted);
+            background: transparent;
+            line-height: 1.3;
+        }
+
+        .card-day0 {
+            flex-shrink: 0;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--ice);
+            white-space: nowrap;
+            padding-top: 0.2rem;
+        }
+
+        .card-desc {
+            margin: 0;
+            font-size: 0.91rem;
+            color: var(--ink-secondary);
+            line-height: 1.55;
+            flex: 1;
+            text-wrap: pretty;
         }
 
         .contributor-link {
-            color: #818cf8;
-            text-decoration: none;
-            font-weight: 600;
-            transition: color 0.2s ease;
+            color: var(--ice);
+            text-decoration: underline;
+            text-underline-offset: 2px;
         }
 
         .contributor-link:hover {
-            color: #a5b4fc;
-            text-decoration: underline;
+            color: var(--ice-bright);
         }
 
+        .contributor-link:focus-visible {
+            outline: 2px solid var(--ice);
+            outline-offset: 2px;
+            border-radius: 3px;
+        }
+
+        /* ── Split Direct Action Bar (Left: GHT | Right: PV) ── */
+
+        .card-split {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            border-top: 1px solid var(--hairline);
+            background: var(--split-bg);
+        }
+
+        .split-action {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            min-block-size: 3.1rem;
+            padding: 0.7rem 1.15rem;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .split-action:first-child {
+            border-right: 1px solid var(--hairline);
+        }
+
+        .split-action-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 0;
+        }
+
+        .split-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .split-dot--ght {
+            background: var(--ice);
+        }
+
+        .split-dot--pv {
+            background: var(--pv);
+        }
+
+        .split-dot--soon {
+            border: 1px solid var(--hairline-strong);
+            background: transparent;
+        }
+
+        .split-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+
+        .split-code {
+            font-weight: 500;
+            color: var(--ink);
+        }
+
+        .split-coord {
+            font-size: 0.68rem;
+            color: var(--ink-muted);
+            margin-top: 0.12rem;
+        }
+
+        .split-arrow {
+            font-size: 0.9rem;
+            color: var(--ink-muted);
+            transition: transform 0.15s ease, color 0.15s ease;
+        }
+
+        .split-action--ght {
+            color: var(--ink);
+        }
+
+        .split-action--ght:hover {
+            background: var(--ice-soft);
+        }
+
+        .split-action--ght:hover .split-code,
+        .split-action--ght:hover .split-arrow {
+            color: var(--ice-bright);
+        }
+
+        .split-action--ght:hover .split-arrow {
+            transform: translate(2px, -2px);
+        }
+
+        .split-action--pv {
+            color: var(--ink);
+            background: var(--pv-slot-bg);
+        }
+
+        .split-action--pv:hover {
+            background: var(--pv-hover);
+        }
+
+        .split-action--pv:hover .split-code,
+        .split-action--pv:hover .split-arrow {
+            color: var(--pv);
+        }
+
+        .split-action--pv:hover .split-arrow {
+            transform: translate(2px, -2px);
+        }
+
+        .split-action:focus-visible {
+            outline: 2px solid var(--ice);
+            outline-offset: -2px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .split-action--pv:focus-visible {
+            outline-color: var(--pv);
+        }
+
+        .split-action--soon {
+            color: var(--ink-soon);
+            background: var(--split-soon-bg);
+            cursor: default;
+        }
+
+        .split-action--soon .split-code {
+            color: var(--ink-soon);
+            font-weight: 400;
+        }
+
+        .split-action--soon .split-coord {
+            color: var(--ink-soon-sub);
+        }
+
+        .split-action--soon .split-arrow {
+            color: var(--ink-soon-sub);
+        }
+
+        .split-action--highlight {
+            background: var(--ice-soft);
+        }
+
+        .split-action--pv.split-action--highlight {
+            background: var(--pv-soft);
+        }
+
+        .split-action--muted {
+            opacity: 0.5;
+        }
+
+        .split-action--muted:hover,
+        .split-action--muted:focus-visible {
+            opacity: 1;
+        }
+
+        /* ============================================================
+           Footer
+           ============================================================ */
+
         .site-footer {
-            position: sticky;
-            bottom: 0;
-            z-index: 10;
-            width: 100%;
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 1rem 2rem;
-            text-align: center;
-            color: #94a3b8;
-            font-size: 0.85em;
-            line-height: 1.5;
-            background: linear-gradient(to bottom, rgba(15, 23, 42, 0.85) 0%, rgba(15, 23, 42, 0.98) 40%, var(--bg-color) 100%);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            border-top: 1px solid var(--hairline);
+            background: var(--canvas-alt);
+            padding-block: 1.35rem;
+            font-size: 0.8125rem;
+            color: var(--ink-muted);
+        }
+
+        .footer-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem 1.5rem;
         }
 
         .site-footer a {
-            color: var(--accent);
+            color: var(--ink-secondary);
             text-decoration: none;
+            border-bottom: 1px solid var(--hairline-strong);
+            transition: color 0.15s ease, border-color 0.15s ease;
         }
 
         .site-footer a:hover {
-            text-decoration: underline;
+            color: var(--ice);
+            border-bottom-color: var(--ice);
         }
 
-        /* Responsive Design */
-        @media (max-width: 768px) {
-            h1 {
-                font-size: 2.2rem;
-            }
+        .site-footer a:focus-visible {
+            outline: 2px solid var(--ice);
+            outline-offset: 2px;
+            border-radius: 3px;
+        }
 
-            header {
-                padding: 3rem 1rem 1.5rem;
-            }
+        .footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem 1.15rem;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+        }
 
+        .noscript-fallback {
+            padding: 1.25rem;
+            border: 1px solid var(--hairline-strong);
+            border-radius: var(--radius-md);
+            background: var(--surface-elevated);
+            margin-bottom: 1.5rem;
+            color: var(--ink-secondary);
+        }
+
+        .noscript-fallback a {
+            color: var(--ice);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            *,
+            *::before,
+            *::after {
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
+        }
+
+        @media (max-width: 860px) {
             .event-list {
                 grid-template-columns: 1fr;
             }
+        }
 
-            .event-link {
-                padding: 1.2rem 1.2rem;
+        @media (max-width: 560px) {
+            .header-top {
+                flex-direction: column;
+                align-items: flex-start;
             }
 
-            main {
-                padding: 1rem;
+            .toolbar {
+                align-items: flex-start;
+            }
+
+            .card-body {
+                padding: 1.15rem 1.1rem 1rem;
+            }
+
+            .split-action {
+                padding: 0.65rem 0.85rem;
             }
         }
     </style>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
 
 <body>
+    <a href="#gallery-main" class="skip-link">Skip to SSW events</a>
 
-    <header>
-        <h1>3D Polar Vortex</h1>
-        <p class="subtitle">Interactive 3D visualizations of Sudden Stratospheric Warming (SSW) events and polar vortex
-            dynamics.</p>
+    <header class="site-header">
+        <div class="wrap header-top">
+            <div class="brand-row">
+                <svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none">
+                    <circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="1.2" opacity="0.32" />
+                    <circle cx="18" cy="18" r="11" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"
+                        opacity="0.55" />
+                    <ellipse cx="18" cy="18" rx="9" ry="5.5" transform="rotate(-24 18 18)" stroke="currentColor"
+                        stroke-width="1.6" />
+                    <circle cx="18" cy="18" r="2.2" fill="currentColor" />
+                </svg>
+                <div>
+                    <h1 class="site-title">3D Polar Vortex</h1>
+                    <p class="site-subtitle">Interactive 3D visualizations of Northern Hemisphere Sudden Stratospheric
+                        Warming (SSW) events using ERA5 reanalysis. Launch Geopotential Height (GHT) anomalies or
+                        Lait-scaled Potential Vorticity (PV) isosurfaces directly from any winter.</p>
+                </div>
+            </div>
+
+            <div class="theme-switch-wrap">
+                <button type="button" role="switch" aria-checked="false" aria-label="Dark mode" class="theme-switch"
+                    id="theme-toggle">
+                    <span class="switch-icon switch-icon--sun" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="4" />
+                            <path
+                                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                        </svg>
+                    </span>
+                    <span class="switch-icon switch-icon--moon" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </div>
     </header>
 
-    <main>
-        <ul class="event-list">
-            <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.ssw.2018.2019.html'">
-                <div class="event-link">
-                    <h2 class="event-title">SSW 2018-2019</h2>
-                    <p class="event-desc">Evolution of the 2018-2019 Sudden Stratospheric Warming event. Explore the 3D
-                        geopotential height anomalies through an interactive timeline.</p>
-                    <span class="event-meta">Interactive 3D Plot</span>
+    <main id="gallery-main" tabindex="-1">
+        <div class="wrap">
+            <noscript>
+                <div class="noscript-fallback">
+                    <strong>JavaScript is disabled.</strong> Direct links to available 3D visualizations:
+                    <ul>
+                        <li>SSW 2022-2023: <a href="events/3d.ght.anom.animation.ssw.2022.2023.html">GHT anomalies</a> ·
+                            <a href="events/3d.pv.lait_scaling.ssw.2022.2023.html">PV isosurface (Lait)</a>
+                        </li>
+                        <li>SSW 2018-2019: <a href="events/3d.ght.anom.animation.ssw.2018.2019.html">GHT anomalies</a> ·
+                            <a href="events/3d.pv.lait_scaling.ssw.2018.2019.html">PV isosurface (Lait)</a>
+                        </li>
+                        <li>SSW 2016-2017: <a href="events/3d.ght.anom.animation.ssw.2016.2017.html">GHT anomalies</a> ·
+                            <a href="events/3d.pv.lait_scaling.ssw.2016.2017.html">PV isosurface (Lait)</a>
+                        </li>
+                        <li>SSW 2012-2013: <a href="events/3d.ght.anom.animation.ssw.2012.2013.html">GHT anomalies</a> ·
+                            <a href="events/3d.pv.lait_scaling.ssw.2012.2013.html">PV isosurface (Lait)</a>
+                        </li>
+                        <li>SSW minor 2011-2012: <a href="events/3d.ght.anom.animation.sswm.2011.2012.html">GHT
+                                anomalies</a> · <a href="events/3d.pv.lait_scaling.sswm.2011.2012.html">PV isosurface
+                                (Lait)</a></li>
+                        <li>SSW 2008-2009: <a href="events/3d.ght.anom.animation.ssw.2008.2009.html">GHT anomalies</a> ·
+                            <a href="events/3d.pv.lait_scaling.ssw.2008.2009.html">PV isosurface (Lait)</a>
+                        </li>
+                    </ul>
                 </div>
-            </li>
-            <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.ssw.2016.2017.html'">
-                <div class="event-link">
-                    <h2 class="event-title">SSW 2016-2017</h2>
-                    <p class="event-desc">Evolution of the 2016-2017 Sudden Stratospheric Warming event. Explore
-                        the 3D
-                        geopotential height anomalies through an interactive timeline.</p>
-                    <span class="event-meta">Interactive 3D Plot</span>
+            </noscript>
+
+            <div class="toolbar">
+                <div class="toolbar-controls">
+                    <button type="button" class="filter-trigger" id="filter-trigger" popovertarget="filter-panel"
+                        aria-expanded="false">
+                        <svg class="filter-trigger-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round">
+                            <line x1="4" y1="6" x2="20" y2="6" />
+                            <line x1="7" y1="12" x2="17" y2="12" />
+                            <line x1="10" y1="18" x2="14" y2="18" />
+                        </svg>
+                        <span>Filters</span>
+                        <span class="filter-badge" id="filter-badge" hidden>0</span>
+                        <svg class="filter-trigger-chevron" aria-hidden="true" width="13" height="13"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                    </button>
+                    <div class="active-chips" id="active-chips" aria-label="Active filters"></div>
                 </div>
-            </li>
-            <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.ssw.2012.2013.html'">
-                <div class="event-link">
-                    <h2 class="event-title">SSW 2012-2013</h2>
-                    <p class="event-desc">Evolution of the 2012-2013 Sudden Stratospheric Warming event. Explore
-                        the 3D
-                        geopotential height anomalies through an interactive timeline.</p>
-                    <span class="event-meta">Interactive 3D Plot</span>
+                <p class="toolbar-status" id="toolbar-status" aria-live="polite"></p>
+            </div>
+
+            <div id="filter-panel" popover="auto" class="filter-popover" aria-labelledby="filter-panel-title">
+                <div class="popover-head">
+                    <span class="popover-title" id="filter-panel-title">Filter SSW events</span>
+                    <button type="button" class="popover-reset" id="popover-reset" hidden>Reset</button>
                 </div>
-            </li>
-            <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.sswm.2011.2012.html'">
-                <div class="event-link">
-                    <h2 class="event-title">SSW minor 2011-2012</h2>
-                    <p class="event-desc">Evolution of the 2011-2012 Sudden Stratospheric Warming minor event. Explore
-                        the 3D
-                        geopotential height anomalies through an interactive timeline.</p>
-                    <span class="event-meta">Interactive 3D Plot</span>
+                <div class="popover-body" id="filter-popover-body"></div>
+                <div class="popover-foot">
+                    <span class="popover-count" id="popover-count"></span>
+                    <button type="button" class="popover-done" popovertarget="filter-panel"
+                        popovertargetaction="hide">Done</button>
                 </div>
-            </li>
-            <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.ssw.2008.2009.html'">
-                <div class="event-link">
-                    <h2 class="event-title">SSW 2008-2009</h2>
-                    <p class="event-desc">Evolution of the 2008-2009 Sudden Stratospheric Warming event. Explore the 3D
-                        geopotential height anomalies through an interactive timeline.</p>
-                    <span class="event-meta">Interactive 3D Plot</span>
-                </div>
-            </li>
-            <!-- TEMPLATE: Copy this block above this comment and fill in your event details.
-            <li class="event-card" onclick="window.location.href='events/3d.ght.anon.animation.ssw.YYYY.YYYY.html'">
-                <div class="event-link">
-                    <h2 class="event-title">SSW YYYY-YYYY</h2>
-                    <p class="event-desc">Evolution of the YYYY-YYYY Sudden Stratospheric Warming event. Explore the 3D
-                        geopotential height anomalies through an interactive timeline.
-                        By <a href="CONTRIBUTORS.md#your-full-name" class="contributor-link" onclick="event.stopPropagation()">XY</a>.</p>
-                    <span class="event-meta">Interactive 3D Plot</span>
-                </div>
-            </li>
-            See CONTRIBUTING.md for full instructions. -->
-            <!-- Add future events here -->
-        </ul>
+            </div>
+
+            <ul class="event-list" id="event-list" role="list"></ul>
+        </div>
     </main>
 
     <footer class="site-footer" xmlns:cc="http://creativecommons.org/ns#" xmlns:dct="http://purl.org/dc/terms/">
-        <a property="dct:title" rel="cc:attributionURL" href="https://github.com/oscarmtr/SSWs-vortex-plot">3D Polar
-            Vortex Plot</a> © <span id="copyrightYear"></span> by <a rel="cc:attributionURL dct:creator"
-            property="cc:attributionName" href="https://sites.google.com/view/oscarmr-en">Óscar Mata-Romero</a>.
-        <br>
-        Content licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/?ref=chooser-v1"
-            target="_blank" rel="license noopener noreferrer">CC BY-NC-SA 4.0</a>.
-        Source code licensed under <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank">GNU AGPLv3</a>.
-        <br>
-        <a href="https://github.com/oscarmtr/SSWs-vortex-plot/blob/main/CONTRIBUTORS.md">Contributors</a> ·
-        <a href="https://github.com/oscarmtr/SSWs-vortex-plot/blob/main/CONTRIBUTING.md">How to contribute</a>
+        <div class="wrap footer-inner">
+            <div>
+                <a property="dct:title" rel="cc:attributionURL" href="https://github.com/oscarmtr/SSWs-vortex-plot">3D
+                    Polar Vortex Plot</a>
+                © <span id="copyrightYear"></span> by
+                <a rel="cc:attributionURL dct:creator" property="cc:attributionName"
+                    href="https://sites.google.com/view/oscarmr-en">Óscar Mata-Romero</a>.
+                Content: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/?ref=chooser-v1" target="_blank"
+                    rel="license noopener noreferrer">CC BY-NC-SA 4.0</a> ·
+                Code: <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU
+                    AGPLv3</a>.
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/oscarmtr/SSWs-vortex-plot/tree/main/scripts" target="_blank"
+                    rel="noopener noreferrer">Scripts</a>
+                <a href="https://github.com/oscarmtr/SSWs-vortex-plot/issues?q=is%3Aissue+is%3Aopen+label%3Ain-progress"
+                    target="_blank" rel="noopener noreferrer">In progress</a>
+                <a href="https://github.com/oscarmtr/SSWs-vortex-plot/blob/main/CONTRIBUTORS.md" target="_blank"
+                    rel="noopener noreferrer">Contributors</a>
+                <a href="https://github.com/oscarmtr/SSWs-vortex-plot/blob/main/CONTRIBUTING.md" target="_blank"
+                    rel="noopener noreferrer">How to contribute</a>
+            </div>
+        </div>
     </footer>
+
+    <script src="events.js"></script>
     <script>
+        // ============================================================
+        // COLOR SCHEME TOGGLE (System default + persistent override)
+        // ============================================================
+        const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function getSystemScheme() {
+            return darkMediaQuery.matches ? 'dark' : 'light';
+        }
+
+        function getStoredScheme() {
+            try {
+                const v = localStorage.getItem('color-scheme');
+                return v === 'light' || v === 'dark' ? v : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function getRenderedScheme() {
+            const current = colorSchemeMeta.content;
+            if (current === 'light' || current === 'dark') return current;
+            return getSystemScheme();
+        }
+
+        function syncSwitchAria() {
+            themeToggleBtn.setAttribute('aria-checked', String(getRenderedScheme() === 'dark'));
+        }
+
+        themeToggleBtn.addEventListener('click', () => {
+            const target = getRenderedScheme() === 'dark' ? 'light' : 'dark';
+            const sys = getSystemScheme();
+
+            if (target === sys) {
+                try { localStorage.removeItem('color-scheme'); } catch (_) { }
+                colorSchemeMeta.content = 'light dark';
+            } else {
+                try { localStorage.setItem('color-scheme', target); } catch (_) { }
+                colorSchemeMeta.content = target;
+            }
+            syncSwitchAria();
+        });
+
+        darkMediaQuery.addEventListener('change', syncSwitchAria);
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'color-scheme') {
+                const stored = getStoredScheme();
+                colorSchemeMeta.content = stored ?? 'light dark';
+                syncSwitchAria();
+            }
+        });
+
+        syncSwitchAria();
+
+        // ============================================================
+        // SSW EVENTS NORMALIZATION & AUTOMATIC CHRONOLOGICAL SORTING
+        // Event entries live in `events.js` (no need to edit index.html).
+        // ============================================================
+        function slugifyAnchor(text) {
+            return String(text || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '');
+        }
+
+        function normalizeFilePath(rawPath) {
+            const cleaned = String(rawPath || '').trim();
+            if (!cleaned) return '';
+            if (/^(events\/|\.?\/|https?:\/\/)/i.test(cleaned)) return cleaned;
+            return `events/${cleaned}`;
+        }
+
+        function normalizeContributor(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+            const initials = String(raw.initials || '').trim();
+            if (!initials) return null;
+            const anchor = String(raw.anchor || '').trim() || slugifyAnchor(raw.name || initials);
+            return { initials, anchor };
+        }
+
+        function normalizeVariable(raw) {
+            if (!raw) return null;
+            if (typeof raw === 'string') {
+                const href = normalizeFilePath(raw);
+                return href ? { href, period: '', step: '', contributor: null } : null;
+            }
+            if (typeof raw !== 'object') return null;
+            const href = normalizeFilePath(raw.file || raw.href);
+            if (!href) return null;
+            return {
+                href,
+                period: String(raw.period || raw.window || '').trim(),
+                step: String(raw.step || raw.cadence || '').trim(),
+                contributor: normalizeContributor(raw.contributor)
+            };
+        }
+
+        const MORPHOLOGY_LABELS = {
+            split: 'Split',
+            displacement: 'Displacement',
+            mixed: 'Mixed',
+            undetermined: 'Undetermined'
+        };
+
+        function normalizeMorphology(raw) {
+            const val = String(raw || '').trim().toLowerCase();
+            if (val === 'split' || val === 'displacement' || val === 'mixed' || val === 'undetermined') {
+                return val;
+            }
+            if (val === 'indeterminate' || val === 'uncertain') {
+                return 'undetermined';
+            }
+            return '';
+        }
+
+        function buildDefaultSummary(yearDisplay, isMinor, variables) {
+            const cls = isMinor ? 'Minor' : 'Major';
+            const yr = yearDisplay ? ` (${yearDisplay})` : '';
+            if (variables.ght && variables.pv) {
+                return `${cls} Sudden Stratospheric Warming event${yr} with 3D Geopotential Height (GHT) anomalies and Lait-scaled Potential Vorticity (PV) isosurface.`;
+            }
+            if (variables.ght) {
+                return `${cls} Sudden Stratospheric Warming event${yr} visualized via 3D Geopotential Height (GHT) anomalies.`;
+            }
+            if (variables.pv) {
+                return `${cls} Sudden Stratospheric Warming event${yr} visualized via 3D Lait-scaled Potential Vorticity (PV) isosurface.`;
+            }
+            return `${cls} Sudden Stratospheric Warming event${yr}.`;
+        }
+
+        function normalizeEvent(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+            const yearRaw = String(raw.year || '').trim();
+            const yearDisplay = yearRaw.replace(/\s*-\s*/g, '–');
+            const title = String(raw.title || '').trim() || (yearDisplay ? `SSW ${yearDisplay}` : 'SSW Event');
+            const isMinor = raw.isMinor === true || String(raw.type || raw.kind || '').trim().toLowerCase() === 'minor';
+            const morphology = normalizeMorphology(raw.morphology);
+            const day0 = String(raw.day0 || '').trim();
+
+            const ght = normalizeVariable(raw.ght ?? raw.variables?.ght);
+            const pv = normalizeVariable(raw.pv ?? raw.variables?.pv);
+            const variables = {};
+            if (ght) variables.ght = ght;
+            if (pv) variables.pv = pv;
+
+            const summary = String(raw.summary || '').trim() || buildDefaultSummary(yearDisplay, isMinor, variables);
+            const contributor = normalizeContributor(raw.contributor);
+
+            const allYears = yearRaw.match(/\d{4}/g) || [];
+            const day0YearMatch = day0.match(/^(\d{4})-/);
+            const refYear = day0YearMatch
+                ? Number(day0YearMatch[1])
+                : (allYears.length ? Number(allYears[allYears.length - 1]) : NaN);
+            const decade = Number.isFinite(refYear) ? `${Math.floor(refYear / 10) * 10}s` : '';
+
+            const sortKey = /^\d{4}-\d{2}-\d{2}$/.test(day0)
+                ? day0
+                : (allYears.length ? `${allYears[0]}-00-00` : '0000-00-00');
+
+            return {
+                title,
+                isMinor,
+                morphology,
+                decade,
+                day0,
+                summary,
+                contributor,
+                variables,
+                sortKey
+            };
+        }
+
+        function buildContributorCredits(ev) {
+            const ghtC = ev.variables.ght?.contributor || null;
+            const pvC = ev.variables.pv?.contributor || null;
+            const evC = ev.contributor || null;
+
+            if (ghtC || pvC) {
+                const effGht = ev.variables.ght ? (ghtC || evC) : null;
+                const effPv = ev.variables.pv ? (pvC || evC) : null;
+
+                if (effGht && effPv && effGht.anchor === effPv.anchor && effGht.initials === effPv.initials) {
+                    return [{ prefix: 'By ', contributor: effGht }];
+                }
+                if (effGht && !ev.variables.pv) {
+                    return [{ prefix: 'By ', contributor: effGht }];
+                }
+                if (effPv && !ev.variables.ght) {
+                    return [{ prefix: 'By ', contributor: effPv }];
+                }
+                const credits = [];
+                if (effGht) credits.push({ prefix: 'GHT by ', contributor: effGht });
+                if (effPv) credits.push({ prefix: 'PV by ', contributor: effPv });
+                return credits;
+            }
+
+            return evC ? [{ prefix: 'By ', contributor: evC }] : [];
+        }
+
+        const registryLoaded = Array.isArray(window.SSW_EVENTS);
+        const EVENTS = registryLoaded
+            ? window.SSW_EVENTS
+                .map(normalizeEvent)
+                .filter(Boolean)
+                .sort((a, b) => b.sortKey.localeCompare(a.sortKey) || b.title.localeCompare(a.title))
+            : [];
+
+        const eventListEl = document.getElementById('event-list');
+        const filterTriggerBtn = document.getElementById('filter-trigger');
+        const filterBadgeEl = document.getElementById('filter-badge');
+        const activeChipsEl = document.getElementById('active-chips');
+        const filterPanelEl = document.getElementById('filter-panel');
+        const popoverBodyEl = document.getElementById('filter-popover-body');
+        const popoverResetBtn = document.getElementById('popover-reset');
+        const popoverCountEl = document.getElementById('popover-count');
+        const statusEl = document.getElementById('toolbar-status');
+
+        // Conditional Popover polyfill for legacy browsers without native Popover API
+        if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+            import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => { });
+        }
+
+        // Fallback positioning when CSS Anchor Positioning (`position-area`) is unavailable
+        const supportsPositionArea = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('position-area: block-end');
+
+        function positionPopoverFallback() {
+            if (supportsPositionArea) return;
+            const rect = filterTriggerBtn.getBoundingClientRect();
+            const margin = 8;
+            const panelW = Math.min(360, window.innerWidth - 32);
+            const left = Math.max(16, Math.min(rect.left, window.innerWidth - panelW - 16));
+            const top = Math.min(rect.bottom + margin, window.innerHeight - 24);
+            filterPanelEl.style.position = 'fixed';
+            filterPanelEl.style.inset = 'auto';
+            filterPanelEl.style.margin = '0';
+            filterPanelEl.style.top = `${Math.round(top)}px`;
+            filterPanelEl.style.left = `${Math.round(left)}px`;
+        }
+
+        filterPanelEl.addEventListener('beforetoggle', (e) => {
+            if (e.newState === 'open') {
+                positionPopoverFallback();
+            }
+        });
+
+        filterPanelEl.addEventListener('toggle', (e) => {
+            filterTriggerBtn.setAttribute('aria-expanded', String(e.newState === 'open'));
+        });
+
+        window.addEventListener('resize', () => {
+            if (!supportsPositionArea && filterPanelEl.matches(':popover-open')) {
+                positionPopoverFallback();
+            }
+        });
+
+        const activeFilters = {
+            severity: 'all',    // 'all' | 'major' | 'minor'
+            morphology: 'all',  // 'all' | 'split' | 'displacement' | 'mixed' | 'undetermined'
+            decade: new Set(),  // empty = all; otherwise Set of '2020s', '2010s', '2000s', ...
+            variable: 'all'     // 'all' | 'ght' | 'pv'
+        };
+
+        const AVAILABLE_DECADES = [...new Set(EVENTS.map((ev) => ev.decade).filter(Boolean))]
+            .sort((a, b) => b.localeCompare(a));
+
+        const EXTRA_MORPHOLOGIES = ['mixed', 'undetermined']
+            .filter((m) => EVENTS.some((ev) => ev.morphology === m))
+            .map((m) => ({ key: m, label: MORPHOLOGY_LABELS[m], dot: '', tone: '' }));
+
+        const FILTER_AXES = [
+            {
+                axis: 'severity',
+                label: 'Class',
+                options: [
+                    { key: 'major', label: 'Major', dot: 'major', tone: '' },
+                    { key: 'minor', label: 'Minor', dot: 'minor', tone: 'minor' }
+                ]
+            },
+            {
+                axis: 'morphology',
+                label: 'Morphology',
+                options: [
+                    { key: 'split', label: 'Split', dot: '', tone: '' },
+                    { key: 'displacement', label: 'Displacement', dot: '', tone: '' },
+                    ...EXTRA_MORPHOLOGIES
+                ]
+            },
+            ...(AVAILABLE_DECADES.length ? [{
+                axis: 'decade',
+                label: 'Decade',
+                hint: 'Multi-select',
+                multi: true,
+                compact: true,
+                options: AVAILABLE_DECADES.map((d) => ({ key: d, label: d, dot: '', tone: '' }))
+            }] : []),
+            {
+                axis: 'variable',
+                label: 'Variable',
+                options: [
+                    { key: 'ght', label: 'GHT', dot: 'ght', tone: '' },
+                    { key: 'pv', label: 'PV', dot: 'pv', tone: 'pv' }
+                ]
+            }
+        ];
+
+        function matchesFilters(ev, f) {
+            if (f.severity === 'major' && ev.isMinor) return false;
+            if (f.severity === 'minor' && !ev.isMinor) return false;
+            if (f.morphology !== 'all' && ev.morphology !== f.morphology) return false;
+            if (f.decade.size > 0 && !f.decade.has(ev.decade)) return false;
+            if (f.variable !== 'all' && !(ev.variables && ev.variables[f.variable])) return false;
+            return true;
+        }
+
+        function countForOption(groupDef, key) {
+            const probe = {
+                ...activeFilters,
+                [groupDef.axis]: groupDef.multi ? new Set([key]) : key
+            };
+            return EVENTS.filter((ev) => matchesFilters(ev, probe)).length;
+        }
+
+        function activeFilterEntries() {
+            const entries = [];
+            FILTER_AXES.forEach((groupDef) => {
+                const val = activeFilters[groupDef.axis];
+                if (groupDef.multi) {
+                    groupDef.options.forEach((opt) => {
+                        if (val.has(opt.key)) {
+                            entries.push({ axis: groupDef.axis, multi: true, opt });
+                        }
+                    });
+                } else if (val !== 'all') {
+                    const opt = groupDef.options.find((o) => o.key === val);
+                    if (opt) entries.push({ axis: groupDef.axis, multi: false, opt });
+                }
+            });
+            return entries;
+        }
+
+        function resetAllFilters() {
+            activeFilters.severity = 'all';
+            activeFilters.morphology = 'all';
+            activeFilters.decade.clear();
+            activeFilters.variable = 'all';
+            renderFilters();
+            renderEvents();
+        }
+
+        popoverResetBtn.addEventListener('click', resetAllFilters);
+
+        function createSplitSlot(ev, varKey, labelCode, coordText) {
+            const entry = ev.variables && ev.variables[varKey];
+            const available = Boolean(entry && entry.href);
+
+            const el = available ? document.createElement('a') : document.createElement('div');
+            const isHighlighted = available && activeFilters.variable === varKey;
+            const isMuted = available && activeFilters.variable !== 'all' && activeFilters.variable !== varKey;
+
+            el.className = [
+                'split-action',
+                available ? `split-action--${varKey}` : 'split-action--soon',
+                isHighlighted ? 'split-action--highlight' : '',
+                isMuted ? 'split-action--muted' : ''
+            ].filter(Boolean).join(' ');
+
+            if (available) {
+                el.href = entry.href;
+                const fullName = varKey === 'ght' ? 'Geopotential Height Anomalies (GHT)' : 'Potential Vorticity Isosurfaces (PV)';
+                el.setAttribute('aria-label', `Open ${fullName} 3D visualization for ${ev.title}`);
+            }
+
+            const left = document.createElement('span');
+            left.className = 'split-action-label';
+
+            const dot = document.createElement('span');
+            dot.className = available ? `split-dot split-dot--${varKey}` : 'split-dot split-dot--soon';
+            dot.setAttribute('aria-hidden', 'true');
+
+            const textWrap = document.createElement('span');
+            textWrap.className = 'split-text';
+
+            const code = document.createElement('span');
+            code.className = 'split-code';
+            code.textContent = available ? labelCode : `${labelCode} · Soon`;
+
+            const coord = document.createElement('span');
+            coord.className = 'split-coord';
+            coord.textContent = available ? coordText : 'Not yet generated';
+
+            textWrap.appendChild(code);
+            textWrap.appendChild(coord);
+            left.appendChild(dot);
+            left.appendChild(textWrap);
+
+            const arrow = document.createElement('span');
+            arrow.className = 'split-arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.textContent = available ? '↗' : '—';
+
+            el.appendChild(left);
+            el.appendChild(arrow);
+            return el;
+        }
+
+        function renderFilters() {
+            const entries = activeFilterEntries();
+            const activeCount = entries.length;
+
+            // Update trigger button active style + count badge
+            filterTriggerBtn.classList.toggle('filter-trigger--active', activeCount > 0);
+            filterBadgeEl.hidden = activeCount === 0;
+            filterBadgeEl.textContent = String(activeCount);
+            popoverResetBtn.hidden = activeCount === 0;
+
+            // Render active removable chips only when filters are active
+            const chipsFrag = document.createDocumentFragment();
+            entries.forEach(({ axis, multi, opt }) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = opt.tone ? `active-chip active-chip--${opt.tone}` : 'active-chip';
+                chip.dataset.axis = axis;
+                chip.dataset.value = opt.key;
+                chip.setAttribute('aria-label', `Remove ${opt.label} filter`);
+
+                const txt = document.createElement('span');
+                txt.textContent = opt.label;
+                const x = document.createElement('span');
+                x.className = 'active-chip-x';
+                x.setAttribute('aria-hidden', 'true');
+                x.textContent = '×';
+
+                chip.appendChild(txt);
+                chip.appendChild(x);
+                chip.addEventListener('click', () => {
+                    if (multi) {
+                        activeFilters[axis].delete(opt.key);
+                    } else {
+                        activeFilters[axis] = 'all';
+                    }
+                    renderFilters();
+                    renderEvents();
+                });
+                chipsFrag.appendChild(chip);
+            });
+
+            if (activeCount >= 2) {
+                const clearBtn = document.createElement('button');
+                clearBtn.type = 'button';
+                clearBtn.className = 'chips-clear';
+                clearBtn.textContent = 'Clear all';
+                clearBtn.addEventListener('click', resetAllFilters);
+                chipsFrag.appendChild(clearBtn);
+            }
+            activeChipsEl.replaceChildren(chipsFrag);
+
+            // Render popover sections & toggle options
+            const panelFrag = document.createDocumentFragment();
+            FILTER_AXES.forEach((groupDef) => {
+                const sec = document.createElement('div');
+                sec.className = 'popover-section';
+
+                const secHead = document.createElement('div');
+                secHead.className = 'popover-section-head';
+
+                const lbl = document.createElement('span');
+                lbl.className = 'popover-section-label';
+                lbl.id = `filter-sec-${groupDef.axis}`;
+                lbl.textContent = groupDef.label;
+                secHead.appendChild(lbl);
+
+                if (groupDef.hint) {
+                    const hint = document.createElement('span');
+                    hint.className = 'popover-section-hint';
+                    hint.textContent = groupDef.hint;
+                    secHead.appendChild(hint);
+                }
+
+                const optsWrap = document.createElement('div');
+                optsWrap.className = groupDef.compact ? 'popover-options popover-options--compact' : 'popover-options';
+                optsWrap.setAttribute('role', 'group');
+                optsWrap.setAttribute('aria-labelledby', lbl.id);
+
+                groupDef.options.forEach((opt) => {
+                    const count = countForOption(groupDef, opt.key);
+                    const isPressed = groupDef.multi
+                        ? activeFilters[groupDef.axis].has(opt.key)
+                        : activeFilters[groupDef.axis] === opt.key;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = [
+                        'filter-opt',
+                        opt.tone ? `filter-opt--${opt.tone}` : '',
+                        count === 0 ? 'filter-opt--empty' : ''
+                    ].filter(Boolean).join(' ');
+                    btn.dataset.axis = groupDef.axis;
+                    btn.dataset.value = opt.key;
+                    btn.setAttribute('aria-pressed', String(isPressed));
+
+                    const mainSpan = document.createElement('span');
+                    mainSpan.className = 'filter-opt-main';
+                    if (opt.dot) {
+                        const dot = document.createElement('span');
+                        dot.className = `filter-opt-dot filter-opt-dot--${opt.dot}`;
+                        dot.setAttribute('aria-hidden', 'true');
+                        mainSpan.appendChild(dot);
+                    }
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = opt.label;
+                    mainSpan.appendChild(nameSpan);
+
+                    const cntSpan = document.createElement('span');
+                    cntSpan.className = 'filter-opt-count';
+                    cntSpan.textContent = String(count);
+
+                    btn.appendChild(mainSpan);
+                    btn.appendChild(cntSpan);
+
+                    btn.addEventListener('click', () => {
+                        if (groupDef.multi) {
+                            if (isPressed) {
+                                activeFilters[groupDef.axis].delete(opt.key);
+                            } else {
+                                activeFilters[groupDef.axis].add(opt.key);
+                            }
+                        } else {
+                            activeFilters[groupDef.axis] = isPressed ? 'all' : opt.key;
+                        }
+                        renderFilters();
+                        renderEvents();
+                    });
+                    optsWrap.appendChild(btn);
+                });
+
+                sec.appendChild(secHead);
+                sec.appendChild(optsWrap);
+                panelFrag.appendChild(sec);
+            });
+
+            popoverBodyEl.replaceChildren(panelFrag);
+        }
+
+        function renderEvents() {
+            if (!registryLoaded) {
+                statusEl.textContent = 'Could not load events.js — check browser console for syntax errors.';
+                popoverCountEl.textContent = '';
+                eventListEl.replaceChildren();
+                return;
+            }
+
+            const filtered = EVENTS.filter((ev) => matchesFilters(ev, activeFilters));
+            const hasActive = activeFilterEntries().length > 0;
+
+            statusEl.textContent = '';
+            const strong = document.createElement('strong');
+            strong.textContent = hasActive
+                ? `${filtered.length} of ${EVENTS.length} events`
+                : `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'}`;
+            statusEl.appendChild(document.createTextNode('Showing '));
+            statusEl.appendChild(strong);
+            if (!hasActive) {
+                statusEl.appendChild(document.createTextNode(' · all SSW winters'));
+            }
+
+            popoverCountEl.textContent = `${filtered.length} of ${EVENTS.length} matching`;
+
+            if (!filtered.length) {
+                const li = document.createElement('li');
+                li.className = 'empty-state';
+                const p = document.createElement('p');
+                p.textContent = 'No SSW events match the active filters.';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'filter-reset';
+                btn.textContent = 'Reset filters';
+                btn.addEventListener('click', resetAllFilters);
+                li.appendChild(p);
+                li.appendChild(btn);
+                eventListEl.replaceChildren(li);
+                return;
+            }
+
+            const frag = document.createDocumentFragment();
+
+            filtered.forEach((ev) => {
+                const hasDual = Boolean(ev.variables?.ght && ev.variables?.pv);
+                const li = document.createElement('li');
+                const article = document.createElement('article');
+                article.className = hasDual ? 'event-card event-card--dual' : 'event-card';
+
+                const body = document.createElement('div');
+                body.className = 'card-body';
+
+                const head = document.createElement('div');
+                head.className = 'card-head';
+
+                const h2 = document.createElement('h2');
+                h2.className = 'card-title';
+                h2.textContent = ev.title;
+                head.appendChild(h2);
+
+                if (ev.day0) {
+                    const day0 = document.createElement('span');
+                    day0.className = 'card-day0';
+                    day0.textContent = `Day 0 · ${ev.day0}`;
+                    head.appendChild(day0);
+                }
+
+                const tags = document.createElement('div');
+                tags.className = 'card-tags';
+
+                const kind = document.createElement('span');
+                kind.className = ev.isMinor
+                    ? 'card-kind card-kind--minor'
+                    : 'card-kind card-kind--major';
+                kind.textContent = ev.isMinor ? 'Minor' : 'Major';
+                tags.appendChild(kind);
+
+                if (ev.morphology && MORPHOLOGY_LABELS[ev.morphology]) {
+                    const morph = document.createElement('span');
+                    morph.className = 'card-morph';
+                    morph.textContent = MORPHOLOGY_LABELS[ev.morphology];
+                    tags.appendChild(morph);
+                }
+
+                const desc = document.createElement('p');
+                desc.className = 'card-desc';
+                desc.textContent = ev.summary;
+
+                const credits = buildContributorCredits(ev);
+                if (credits.length) {
+                    desc.appendChild(document.createTextNode(' '));
+                    credits.forEach((item, idx) => {
+                        if (idx > 0) desc.appendChild(document.createTextNode(' · '));
+                        desc.appendChild(document.createTextNode(item.prefix));
+                        const a = document.createElement('a');
+                        a.className = 'contributor-link';
+                        a.href = `https://github.com/oscarmtr/SSWs-vortex-plot/blob/main/CONTRIBUTORS.md#${item.contributor.anchor}`;
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.textContent = item.contributor.initials;
+                        desc.appendChild(a);
+                    });
+                    desc.appendChild(document.createTextNode('.'));
+                }
+
+                body.appendChild(head);
+                body.appendChild(tags);
+                body.appendChild(desc);
+
+                const split = document.createElement('div');
+                split.className = 'card-split';
+                split.appendChild(createSplitSlot(ev, 'ght', 'GHT', 'Anomalies · hPa'));
+                split.appendChild(createSplitSlot(ev, 'pv', 'PV', 'Isosurfaces · θ (K)'));
+
+                article.appendChild(body);
+                article.appendChild(split);
+                li.appendChild(article);
+                frag.appendChild(li);
+            });
+
+            eventListEl.replaceChildren(frag);
+        }
+
+        renderFilters();
+        renderEvents();
+
         const copyrightYear = document.getElementById('copyrightYear');
-        if (copyrightYear) { copyrightYear.textContent = new Date().getFullYear(); }
+        if (copyrightYear) {
+            copyrightYear.textContent = new Date().getFullYear();
+        }
     </script>
-
-
 </body>
 
 </html>

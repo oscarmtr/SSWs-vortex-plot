@@ -1,1 +1,19 @@
-3d_SSWvortex_plev_ght_anom_1yr_scratch.py
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local scratch, experimental & non-definitive scripts
+scripts/ght/3d_SSWvortex_plev_ght_anom_1yr_scratch.py
+scripts/ght/3d_SSWvortex_plev_ght_anom_isosurface.py
+scripts/pv/3d_SSWvortex_plev_PV_1yr_scratch.py
+scripts/pv/3d_SSWvortex_plev_PV_lait_scaling.py
+scripts/hybrid/
+
+# Experimental / oversized local HTML proofs (>100 MB, not linked in gallery)
+events/3d.ght.iso.anom.animation.*.html
+events/3d.hybrid.*.html
+events/3d.pv.isosurface*.html
+
+# Local rendered Markdown/Quarto previews
+CONTRIBUTING.html
+CONTRIBUTING_files/
