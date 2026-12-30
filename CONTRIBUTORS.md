@@ -29,14 +29,14 @@ People who have contributed SSW event visualizations to this project.
 | Parameter                  | Value                                                           |
 |----------------------------|-----------------------------------------------------------------|
 | Classification             | Major / Minor                                                   |
-| Morphology                  | Split / Displacement / Mixed / Undetermined (optional)          |
+| Morphology                 | Split / Displacement / Mixed / Undetermined (optional)          |
 | Variable                   | GHT / PV / T (°C) / other                                       |
 | Field type                 | Anomalies / Lait-scaled isosurface / real field / etc.          |
 | `DATE_START`               | YYYY-MM-DD                                                      |
 | `DATE_END`                 | YYYY-MM-DD                                                      |
 | `DAYS_BEFORE`              | 10 (GHT) / 6 (PV) / 10 (PV) / ...                               |
 | `DAYS_AFTER`               | 20 / ...                                                        |
-| `PERCENTILE` / `ISO_VALUES` | 0.8 (GHT) or [20, 30, 40] PVU (PV) / ...                        |
+| `PERCENTILE` / `ISO_VALUES`| 0.8 (GHT) or [20, 30, 40] PVU (PV) / ...                        |
 | `LAT_REF`                  | 60.0                                                            |
 | Min. consecutive days      | 10                                                              |
 | Vertical levels            | commons (GHT) / commons + 850 hPa (GHT) / 400-1200 K (PV) / ... |
