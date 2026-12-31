@@ -1,8 +1,8 @@
-# 3D Polar Vortex Scripts
+# 3D Polar Vortex scripts
 
-Scripts are organized by the physical variable and visualization method used to represent each Sudden Stratospheric Warming (SSW) event.
+Scripts are organized by the physical variable and visualization method used to represent each SSW event.
 
-## Directory Structure
+## Directory structure
 
 ```text
 scripts/
@@ -12,7 +12,7 @@ scripts/
     └── 3d_SSWvortex_plev_pv_lait_1yr.py        # Template PV isosurface with Lait (1994) scaling
 ```
 
-## Public Templates for Contributors
+## Public templates for contributors
 
 If you want to generate a visualization for the gallery, start from one of the clean public templates:
 
